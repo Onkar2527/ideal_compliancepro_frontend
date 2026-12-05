@@ -62,7 +62,12 @@ import { TooltipModule } from 'primeng/tooltip';
               </span>
             </ng-template>
             <ng-template pTemplate="item" let-option>
-              <span class="w-full block py-1" [title]="getOptionLabel(option)" style="white-space: normal; word-break: break-word; line-height: 1.35;">
+              <span
+                class="w-full block py-1"
+                [title]="getOptionLabel(option)"
+                [ngStyle]="virtualScroll()
+                  ? { 'white-space': 'nowrap', 'overflow': 'hidden', 'text-overflow': 'ellipsis', 'line-height': '1.35' }
+                  : { 'white-space': 'normal', 'word-break': 'break-word', 'line-height': '1.35' }">
                 {{ getOptionLabel(option) }}
               </span>
             </ng-template>
@@ -101,7 +106,12 @@ import { TooltipModule } from 'primeng/tooltip';
                 </span>
               </ng-template>
               <ng-template pTemplate="item" let-option>
-                <span class="w-full block py-1" [title]="getOptionLabel(option)" style="white-space: normal; word-break: break-word; line-height: 1.35;">
+                <span
+                  class="w-full block py-1"
+                  [title]="getOptionLabel(option)"
+                  [ngStyle]="virtualScroll()
+                    ? { 'white-space': 'nowrap', 'overflow': 'hidden', 'text-overflow': 'ellipsis', 'line-height': '1.35' }
+                    : { 'white-space': 'normal', 'word-break': 'break-word', 'line-height': '1.35' }">
                   {{ getOptionLabel(option) }}
                 </span>
               </ng-template>

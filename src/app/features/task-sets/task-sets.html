@@ -241,7 +241,7 @@
           <div class="field col-12 md:col-6">
             <app-select-field label="Circular" [field]="newTaskSetCircularId" [options]="circularFilterOptions()"
               optionLabel="label" optionValue="value" filterBy="label" [showClear]="true" [required]="true"
-              [virtualScroll]="true" [virtualScrollItemSize]="38" placeholder="Select Circular"
+              [virtualScroll]="false" placeholder="Select Circular"
               (onShow)="ensureCircularsLoaded()" (onChange)="onCircularSelected($event)">
             </app-select-field>
           </div>

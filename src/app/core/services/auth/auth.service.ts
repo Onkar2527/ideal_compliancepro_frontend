@@ -1,9 +1,10 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { tap } from 'rxjs/operators';
-import { Observable } from 'rxjs';
+import { catchError, map, shareReplay, switchMap, tap } from 'rxjs/operators';
+import { Observable, from, of, throwError } from 'rxjs';
 import { APP_CONFIG } from '../config/config.token';
+import { AuthPublicKey, encryptPassword } from './password-cipher.util';
 
 export interface User {
   id: string;
@@ -46,10 +47,89 @@ export class AuthService {
   /** Signal to store current user details */
   currentUser = signal<User | null>(this.getUserFromStorage());
 
+  private publicKey$: Observable<AuthPublicKey> | null = null;
+
   constructor() {}
 
+  private getPublicKey(forceRefresh = false): Observable<AuthPublicKey> {
+    if (!this.publicKey$ || forceRefresh) {
+      this.publicKey$ = this.http.get<AuthPublicKey>(`${this.apiUrl}/public-key`).pipe(
+        shareReplay(1),
+        catchError((err) => {
+          this.publicKey$ = null;
+          return throwError(() => err);
+        })
+      );
+    }
+    return this.publicKey$;
+  }
+
+  private isPayloadEncryptionEnabled(): boolean {
+    const flag = this.config.encrypt_login_payload;
+    if (flag === undefined || flag === null || flag === '') {
+      return true;
+    }
+    return flag === 1 || flag === true || String(flag).toLowerCase() === 'true' || Number(flag) === 1;
+  }
+
+  private maskPayloadFields<T extends Record<string, any>>(
+    payload: T,
+    fields: (keyof T)[],
+    forceRefresh = false
+  ): Observable<T> {
+    if (!this.isPayloadEncryptionEnabled()) {
+      return of(payload);
+    }
+
+    const hasPlaintextField = fields.some((field) => {
+      const value = payload?.[field];
+      return typeof value === 'string' && value.length > 0 && !value.startsWith('enc:v1:');
+    });
+    if (!hasPlaintextField) {
+      return of(payload);
+    }
+
+    return this.getPublicKey(forceRefresh).pipe(
+      switchMap((key) =>
+        from(
+          (async () => {
+            const masked = { ...payload };
+            for (const field of fields) {
+              const value = masked[field];
+              if (typeof value === 'string' && value.length > 0) {
+                masked[field] = (await encryptPassword(value, key)) as T[keyof T];
+              }
+            }
+            return masked;
+          })()
+        )
+      )
+    );
+  }
+
+  private postWithMaskedPassword<TResponse, TPayload extends Record<string, any>>(
+    url: string,
+    payload: TPayload,
+    fields: (keyof TPayload)[]
+  ): Observable<TResponse> {
+    const send = (forceRefresh: boolean) =>
+      this.maskPayloadFields(payload, fields, forceRefresh).pipe(
+        switchMap((maskedPayload) => this.http.post<TResponse>(url, maskedPayload))
+      );
+
+    return send(false).pipe(
+      catchError((err) => {
+        if (err?.error?.code === 'AUTH_KEY_EXPIRED') {
+          this.publicKey$ = null;
+          return send(true);
+        }
+        return throwError(() => err);
+      })
+    );
+  }
+
   login(credentials: any): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/login`, credentials).pipe(
+    return this.postWithMaskedPassword<any, any>(`${this.apiUrl}/login`, credentials, ['password']).pipe(
       tap(res => {
         if (res && !res.requires2fa) {
           localStorage.setItem('token', res.access_token);
@@ -79,11 +159,19 @@ export class AuthService {
   }
 
   verifyResetPasswordOtpAndReset(payload: any): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/forgot-password/verify-otp-and-reset`, payload);
+    return this.postWithMaskedPassword<any, any>(
+      `${this.apiUrl}/forgot-password/verify-otp-and-reset`,
+      payload,
+      ['newPassword']
+    );
   }
 
   resetPasswordByLastPassword(payload: any): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/forgot-password/reset-by-last-password`, payload);
+    return this.postWithMaskedPassword<any, any>(
+      `${this.apiUrl}/forgot-password/reset-by-last-password`,
+      payload,
+      ['lastPassword', 'newPassword']
+    );
   }
 
   logout(): void {

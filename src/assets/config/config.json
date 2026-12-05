@@ -1,7 +1,8 @@
 {
   "company_uuid4": "from_config",
-  "apiUrl": "http://127.0.0.1:3580",
-  "bank_name": "KREDPOOL SOLUTIONS PVT LTD.",
+  "apiUrl": "http://10.20.8.7:3580",
+  "bank_name": "Ahilyanagar District Central Co-operative Bank.",
   "cco_task_set_access": 0,
-  "direct_subdept_assignment": 0
+  "direct_subdept_assignment": 0,
+  "encrypt_login_payload": 1
 }

@@ -10,6 +10,7 @@ Quick guide for settings in config.json.
 | :--- | :--- | :--- | :--- |
 | **cco_task_set_access** | Can CCO create and assign Task Sets? | **FULL ACCESS** - CCO can access Task Set Master, create sets and assign tasks. | **BLOCKED / HIDDEN** - Task Set Master is hidden for CCO (CO/Admin only). |
 | **direct_subdept_assignment** | How does Sub-Department submit compliance? | **HEAD APPROVAL REQUIRED** - Sub-Dept submits to Head Dept -> Head Dept must review and Accept/Reject -> Head Dept submits to CO. | **DIRECT TO CO/CCO** - Sub-Dept submits directly to CO Review Queue. Head Dept has view-only access (no Accept/Reject needed). |
+| **encrypt_login_payload** | Encrypt password fields in login & password-reset payloads? | **PLAINTEXT** - Sends password fields as plain text in request payloads. | **ENCRYPTED** - Encrypts password fields with backend RSA-OAEP public key (`enc:v1:...`) before sending. |
 
 ---
 
@@ -65,6 +66,7 @@ Quick guide for settings in config.json.
   "bank_name": "KREDPOOL SOLUTIONS PVT LTD.",
   
   "cco_task_set_access": 0,
-  "direct_subdept_assignment": 1
+  "direct_subdept_assignment": 1,
+  "encrypt_login_payload": 1
 }
 ```

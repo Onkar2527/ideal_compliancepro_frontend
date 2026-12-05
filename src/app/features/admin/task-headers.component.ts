@@ -53,7 +53,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                 <i class="pi pi-tags"></i>
               </span>
               <div>
-                <div class="text-900 font-semibold text-xl">{{ editingId ? 'Edit Task Header' : 'New Task Header' }}</div>
+                <div class="text-900 font-semibold text-xl">{{ editingId() ? 'Edit Task Header' : 'New Task Header' }}</div>
                 <div class="text-600 text-sm mt-1">Configure Main Domain or Sub-Header</div>
               </div>
             </div>
@@ -244,11 +244,12 @@ export class TaskHeadersComponent implements OnInit {
   parentId = signal<number | null>(null);
   defaultBranchId = signal<number | null>(null);
   submitted = signal(false);
-  editingId: number | null = null;
+  editingId = signal<number | null>(null);
 
   mainHeaderOptions = computed(() => {
     const list = this.headers() || [];
-    const mainOnly = list.filter((h: any) => !h.parent_id);
+    const currentId = this.editingId();
+    const mainOnly = list.filter((h: any) => !h.parent_id && h.id !== currentId);
     return [
       { label: 'None (Top-Level Main Domain)', value: null },
       ...mainOnly.map((h: any) => ({ label: h.name, value: h.id }))
@@ -329,7 +330,7 @@ export class TaskHeadersComponent implements OnInit {
   }
 
   openModal() {
-    this.editingId = null;
+    this.editingId.set(null);
     this.headerName.set('');
     this.parentId.set(null);
     this.defaultBranchId.set(null);
@@ -338,7 +339,7 @@ export class TaskHeadersComponent implements OnInit {
   }
 
   editHeader(row: any) {
-    this.editingId = row.id;
+    this.editingId.set(row.id);
     this.headerName.set(row.name);
     this.parentId.set(row.parent_id || null);
     this.defaultBranchId.set(row.default_branch_id || null);
@@ -374,9 +375,10 @@ export class TaskHeadersComponent implements OnInit {
     this.saving.set(true);
     const parentIdVal = this.parentId();
     const branchIdVal = this.defaultBranchId();
+    const currentEditingId = this.editingId();
 
-    if (this.editingId) {
-      this.api.updateTaskHeader(this.editingId, this.headerName().trim(), parentIdVal, branchIdVal).subscribe({
+    if (currentEditingId) {
+      this.api.updateTaskHeader(currentEditingId, this.headerName().trim(), parentIdVal, branchIdVal).subscribe({
         next: () => {
           this.saving.set(false);
           this.messageService.add({ severity: 'success', summary: 'Successful', detail: 'Task Header Updated', life: 3000 });
