@@ -374,7 +374,7 @@ export class SummaryComponent implements OnInit {
   taskOptions = computed(() => {
     const rows = this.allRows();
     const chosenFreq = this.selectedFrequency();
-    const map = new Map<number, { label: string; value: number }>();
+    const map = new Map<number, { label: string; value: number; searchText: string }>();
 
     rows.forEach(r => {
       if (chosenFreq !== null && r.frequency !== chosenFreq) return;
@@ -382,23 +382,35 @@ export class SummaryComponent implements OnInit {
       const tid = Number(r.task_id);
       if (tid > 0 && r.task_title && r.task_title !== 'All Assigned Tasks') {
         if (!map.has(tid)) {
-          const title = r.task_title.trim();
+          const rawTitle = r.task_title.trim();
+          const title = rawTitle.replace(/\s+/g, ' ');
           const shortTitle = title.length > 65 ? title.substring(0, 65) + '...' : title;
+          const header = (r.task_header || '').trim();
+          const setName = (r.task_set_name || '').trim();
 
           let displayLabel = shortTitle;
-          if (r.task_header && r.task_header !== 'General' && r.task_header !== title && !r.task_set_name.toLowerCase().includes(r.task_header.toLowerCase())) {
-            displayLabel = `${r.task_header} - ${shortTitle}`;
+          let fullLabel = title;
+          if (header && header !== 'General' && header !== title && !setName.toLowerCase().includes(header.toLowerCase())) {
+            displayLabel = `${header} - ${shortTitle}`;
+            fullLabel = `${header} - ${title}`;
           }
-          if (r.task_set_name) {
-            displayLabel += ` (${r.task_set_name})`;
+          if (setName) {
+            displayLabel += ` (${setName})`;
+            fullLabel += ` (${setName})`;
           }
 
-          map.set(tid, { label: displayLabel, value: tid });
+          const searchText = [displayLabel, fullLabel, title, rawTitle, header, setName]
+            .filter(Boolean)
+            .join(' ');
+
+          map.set(tid, { label: displayLabel, value: tid, searchText });
         }
       }
     });
 
-    const opts: { label: string; value: number | null }[] = [{ label: 'All Tasks', value: null }];
+    const opts: { label: string; value: number | null; searchText: string }[] = [
+      { label: 'All Tasks', value: null, searchText: 'All Tasks' }
+    ];
     const sorted = Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label));
     sorted.forEach(opt => opts.push(opt));
     return opts;
@@ -1435,3 +1447,4 @@ export class SummaryComponent implements OnInit {
     }
   }
 }
+ git config --global user.email "you@example.com"
