@@ -1447,4 +1447,3 @@ export class SummaryComponent implements OnInit {
     }
   }
 }
- git config --global user.email "you@example.com"
