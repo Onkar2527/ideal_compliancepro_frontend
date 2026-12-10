@@ -203,7 +203,136 @@ import { DateFieldComponent } from '../../shared/components/form/date-field/date
       min-width: 9.5rem;
     }
 
-    /* ── Dual Transfer Panel Enhancements (Zero Horizontal Scroll) ── */
+    /* ── Full-Width Step-Based Task Mapper ── */
+    .task-mapper-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+    }
+    .task-mapper-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem;
+      border-radius: 10px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      flex-wrap: wrap;
+    }
+    .task-mapper-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.48rem 0.95rem;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #475569;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .task-mapper-tab:hover {
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.7);
+    }
+    .task-mapper-tab.active {
+      background: #ffffff;
+      color: #0f172a;
+      border-color: #cbd5e1;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .task-mapper-tab.active.tab-selected {
+      border-color: #86efac;
+      color: #065f46;
+      background: #ffffff;
+    }
+    .tab-step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.35rem;
+      height: 1.35rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .task-mapper-tab.active .tab-step-num {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .task-mapper-tab.active.tab-selected .tab-step-num {
+      background: #059669;
+      color: #ffffff;
+    }
+    .tab-count-pill {
+      padding: 0.12rem 0.5rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .task-mapper-tab.active .tab-count-pill {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+    .task-mapper-tab.active.tab-selected .tab-count-pill {
+      background: #dcfce7;
+      color: #047857;
+    }
+    .task-mapper-helper {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.55rem 0.85rem;
+      margin-bottom: 0.75rem;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      color: #475569;
+      font-size: 0.78rem;
+    }
+    .bulk-action-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      padding: 0.55rem 0.9rem;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .bulk-action-strip.is-checked {
+      background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+      border-bottom: 1.5px solid #93c5fd !important;
+      border-left: 3px solid #2563eb !important;
+    }
+    :root[class*='app-dark'] .task-mapper-tabs,
+    .app-dark .task-mapper-tabs {
+      background: #0f172a;
+      border-color: #334155;
+    }
+    :root[class*='app-dark'] .task-mapper-tab.active,
+    .app-dark .task-mapper-tab.active {
+      background: #1e293b;
+      color: #f8fafc;
+      border-color: #475569;
+    }
+    :root[class*='app-dark'] .task-mapper-helper,
+    .app-dark .task-mapper-helper,
+    :root[class*='app-dark'] .bulk-action-strip,
+    .app-dark .bulk-action-strip {
+      background: #0f172a;
+      border-color: #334155;
+      color: #cbd5e1;
+    }
     .dual-transfer-grid {
       display: grid;
       grid-template-columns: minmax(320px, 0.72fr) minmax(500px, 1.28fr);
@@ -280,9 +409,9 @@ import { DateFieldComponent } from '../../shared/components/form/date-field/date
       white-space: nowrap;
     }
 
-    /* Enforce fixed table layout on dual panel tables to eliminate horizontal scroll */
+    /* Full-width responsive table layout inside task mapper */
     ::ng-deep .dual-panel .p-datatable-table {
-      table-layout: fixed !important;
+      table-layout: auto !important;
       width: 100% !important;
     }
     ::ng-deep .dual-panel .p-datatable-thead > tr > th {
@@ -1153,6 +1282,7 @@ export class TaskSetsComponent implements OnInit {
   isEditMode = false;
   selectedTaskSet: any = null;
   showBranchAssignment = signal(false);
+  mapTasksTab = signal<'available' | 'selected'>('available');
 
   toggleDrawerFullScreen() {
     this.isDrawerFullScreen.update(v => !v);
@@ -1794,8 +1924,9 @@ export class TaskSetsComponent implements OnInit {
         this.sessionCreatedTasks.set([...newTasksForSet, ...this.sessionCreatedTasks()]);
         this.rawTasks.set([...newTasksForSet, ...this.rawTasks()]);
 
-        // 3. Trigger selection reactivity
+        // 3. Trigger selection reactivity and show Selected tab
         this.selectionTick.set(this.selectionTick() + 1);
+        this.mapTasksTab.set('selected');
 
         this.messageService.add({
           severity: 'success',
@@ -2024,6 +2155,7 @@ export class TaskSetsComponent implements OnInit {
         this.targetTasks = [normalizedTask, ...this.targetTasks];
 
         this.selectionTick.set(this.selectionTick() + 1);
+        this.mapTasksTab.set('selected');
 
         this.messageService.add({
           severity: 'success',
@@ -2423,10 +2555,12 @@ export class TaskSetsComponent implements OnInit {
       : toAdd;
     this.targetTasks = [...tasksToAdd, ...this.targetTasks];
     this.selectionTick.set(this.selectionTick() + 1);
+    this.mapTasksTab.set('selected');
   }
 
   removeAllSelectedTasks(): void {
     this.targetTasks = [];
+    this.mapTasksTab.set('selected');
     this.bulkSelectedSubDeptId.set(null);
     this.bulkSelectedDueDate.set('');
     this.activeDueDaysPreset.set(null);
@@ -3155,6 +3289,7 @@ showDeptColumn = computed(() => {
     this.newTaskSetFrequency.set('');
     this.resetInternalFields();
     this.targetTasks = [];
+    this.mapTasksTab.set('available');
     this.sessionCreatedTasks.set([]);
     this.internalPreviousTasksLoaded.set(false);
     if (this.isBranchUser()) {
@@ -3227,6 +3362,7 @@ showDeptColumn = computed(() => {
     this.newTaskSetAssignmentSchedule.set(row.assignment_schedule || '');
     this.selectedBranches = [];
     this.targetTasks = [];
+    this.mapTasksTab.set('selected');
     this.bulkSelectedSubDeptId.set(null);
     this.bulkSelectedDueDate.set('');
     this.selectionTick.set(this.selectionTick() + 1);
