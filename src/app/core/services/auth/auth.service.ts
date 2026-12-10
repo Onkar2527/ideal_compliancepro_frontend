@@ -32,6 +32,44 @@ export interface AuthResponse {
   user: User;
 }
 
+const TOKEN_KEY = 'token';
+const USER_KEY = 'user';
+
+/** Returns the auth JWT stored for the current browser tab only. */
+export function getSessionToken(): string | null {
+  if (typeof sessionStorage === 'undefined') return null;
+  return sessionStorage.getItem(TOKEN_KEY);
+}
+
+/** Returns the raw serialized user JSON for the current browser tab only. */
+export function getSessionUserRaw(): string | null {
+  if (typeof sessionStorage === 'undefined') return null;
+  return sessionStorage.getItem(USER_KEY);
+}
+
+/** Parses and returns the stored user object for the current browser tab (or `{}`). */
+export function getSessionUserObject<T = Record<string, any>>(): T {
+  const raw = getSessionUserRaw();
+  if (!raw) return {} as T;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return {} as T;
+  }
+}
+
+export function setSessionAuth(token: string, user: any): void {
+  if (typeof sessionStorage === 'undefined') return;
+  sessionStorage.setItem(TOKEN_KEY, token);
+  sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
+export function clearSessionAuth(): void {
+  if (typeof sessionStorage === 'undefined') return;
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(USER_KEY);
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -132,9 +170,8 @@ export class AuthService {
     return this.postWithMaskedPassword<any, any>(`${this.apiUrl}/login`, credentials, ['password']).pipe(
       tap(res => {
         if (res && !res.requires2fa) {
-          localStorage.setItem('token', res.access_token);
           const user = this.normalizeUser(res.user);
-          localStorage.setItem('user', JSON.stringify(user));
+          setSessionAuth(res.access_token, user);
           this.isLoggedIn.set(true);
           this.currentUser.set(user);
         }
@@ -145,9 +182,8 @@ export class AuthService {
   verify2fa(username: string, code: string): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${this.apiUrl}/verify-2fa`, { username, code }).pipe(
       tap(res => {
-        localStorage.setItem('token', res.access_token);
         const user = this.normalizeUser(res.user);
-        localStorage.setItem('user', JSON.stringify(user));
+        setSessionAuth(res.access_token, user);
         this.isLoggedIn.set(true);
         this.currentUser.set(user);
       })
@@ -187,32 +223,30 @@ export class AuthService {
   }
 
   private clearSessionAndRedirect(): void {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    clearSessionAuth();
     this.isLoggedIn.set(false);
     this.currentUser.set(null);
     this.router.navigate(['/login']);
   }
 
   private checkToken(): boolean {
-    return !!localStorage.getItem('token');
+    return !!getSessionToken();
   }
 
   private getUserFromStorage(): User | null {
-    const userJson = localStorage.getItem('user');
+    const userJson = getSessionUserRaw();
     if (!userJson) return null;
     try {
       return this.normalizeUser(JSON.parse(userJson));
     } catch (e) {
-      console.warn('Failed to parse user from localStorage:', e);
-      localStorage.removeItem('user');
-      localStorage.removeItem('token');
+      console.warn('Failed to parse user from sessionStorage:', e);
+      clearSessionAuth();
       return null;
     }
   }
 
   getToken(): string | null {
-    return localStorage.getItem('token');
+    return getSessionToken();
   }
 
   private normalizeUser(user: any): User | null {

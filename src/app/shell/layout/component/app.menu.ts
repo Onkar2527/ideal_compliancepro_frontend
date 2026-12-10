@@ -69,7 +69,7 @@ export class AppMenu implements OnInit {
   buildMenu(branches?: any[]): void {
     let user: any = {};
     try {
-      user = JSON.parse(localStorage.getItem('user') || '{}');
+      user = JSON.parse(sessionStorage.getItem('user') || '{}');
     } catch (e) {
       console.warn('Invalid user JSON in menu:', e);
     }

@@ -2457,7 +2457,7 @@ export class AssignmentDetailsComponent implements OnInit {
 
   ngOnInit() {
     try {
-      const user = JSON.parse(localStorage.getItem('user') || '{}');
+      const user = JSON.parse(sessionStorage.getItem('user') || '{}');
       this.userRole.set(String(user.role || '').toLowerCase());
     } catch (e) {
       console.warn('Failed to parse user in details:', e);

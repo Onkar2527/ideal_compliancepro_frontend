@@ -1045,7 +1045,7 @@ export class AppTopbar implements OnInit, OnDestroy {
   ngOnInit() {
     let user: any = {};
     try {
-      user = JSON.parse(localStorage.getItem('user') || '{}');
+      user = JSON.parse(sessionStorage.getItem('user') || '{}');
     } catch (e) {
       console.warn('Invalid user JSON in topbar:', e);
     }

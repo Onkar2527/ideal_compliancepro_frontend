@@ -550,7 +550,7 @@ export class DocumentsComponent implements OnInit {
         this.currentUserBranchId = u.branch_id ? Number(u.branch_id) : (u.branchId ? Number(u.branchId) : null);
         return;
       }
-      const stored = JSON.parse(localStorage.getItem('user') || '{}');
+      const stored = JSON.parse(sessionStorage.getItem('user') || '{}');
       if (stored) {
         this.currentUserId = stored.id ? Number(stored.id) : (stored.user_id ? Number(stored.user_id) : null);
         this.currentUserName = stored.full_name || stored.name || stored.username || 'User';

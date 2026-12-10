@@ -8,10 +8,13 @@
     <p>Manage department worksheets, track execution milestones, and verify compliance tasks.</p>
   </div>
   <div class="hero-right flex flex-wrap gap-2">
-    <a routerLink="/assignments" [queryParams]="{view: 'dept_tasks'}" class="hero-action-btn primary-btn">
+    <a *ngIf="isSubDepartmentUser" routerLink="/assignments" class="hero-action-btn primary-btn">
+      <i class="pi pi-book"></i> My Assignments
+    </a>
+    <a *ngIf="!isSubDepartmentUser" routerLink="/assignments" [queryParams]="{view: 'dept_tasks'}" class="hero-action-btn primary-btn">
       <i class="pi pi-check-square"></i> Department Tasks
     </a>
-    <a routerLink="/task-sets" class="hero-action-btn outline-btn">
+    <a *ngIf="!isSubDepartmentUser" routerLink="/task-sets" class="hero-action-btn outline-btn">
       <i class="pi pi-plus-circle"></i> Task Sets Master
     </a>
   </div>

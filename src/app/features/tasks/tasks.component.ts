@@ -1219,7 +1219,7 @@ export class TasksComponent implements OnInit {
 
     this.savingManual.set(true);
     const user = this.auth.currentUser();
-    const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
+    const storedUser = JSON.parse(sessionStorage.getItem('user') || '{}');
     const userId = user?.id ?? storedUser?.id ?? storedUser?.user_id ?? storedUser?.userId;
     const userName = user?.name || user?.full_name || user?.fullName || user?.username || storedUser?.name || storedUser?.full_name || storedUser?.username;
     const userRole = user?.role || user?.designation || storedUser?.role || storedUser?.designation;

@@ -180,7 +180,7 @@ export class SummaryComponent implements OnInit {
     try {
       const u = this.auth.currentUser();
       if (u) return u;
-      const stored = localStorage.getItem('user');
+      const stored = sessionStorage.getItem('user');
       return stored ? JSON.parse(stored) : {};
     } catch {
       return {};

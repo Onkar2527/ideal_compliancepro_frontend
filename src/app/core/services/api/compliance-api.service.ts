@@ -429,13 +429,13 @@ export class ComplianceApiService {
 
   getCurrentUserMetadata(): { userId?: string | number; userName?: string; userRole?: string } {
     try {
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
+      const storedUser = JSON.parse(sessionStorage.getItem('user') || '{}');
       let userId = storedUser?.id ?? storedUser?.user_id ?? storedUser?.userId;
       let userName = storedUser?.name || storedUser?.full_name || storedUser?.fullName || storedUser?.username;
       let userRole = storedUser?.role || storedUser?.designation;
 
       if (!userId || !userName || !userRole) {
-        const token = localStorage.getItem('token');
+        const token = sessionStorage.getItem('token');
         if (token && token.includes('.')) {
           const parts = token.split('.');
           if (parts.length >= 2) {

@@ -43,7 +43,7 @@ export class DocumentNotificationService {
 
   private getCurrentUserId(): string | null {
     try {
-      const user = JSON.parse(localStorage.getItem('user') || '{}');
+      const user = JSON.parse(sessionStorage.getItem('user') || '{}');
       return user.id ? String(user.id) : (user.username ? String(user.username) : null);
     } catch {
       return null;
@@ -53,10 +53,10 @@ export class DocumentNotificationService {
   private getInitialBadgeCount(): number {
     try {
       if (typeof window !== 'undefined' && window.location.hash.includes('/admin/documents')) {
-        localStorage.removeItem(this.STORAGE_KEY);
+        sessionStorage.removeItem(this.STORAGE_KEY);
         return 0;
       }
-      const stored = localStorage.getItem(this.STORAGE_KEY);
+      const stored = sessionStorage.getItem(this.STORAGE_KEY);
       if (stored !== null) {
         const parsed = parseInt(stored, 10);
         return isNaN(parsed) ? 0 : Math.max(0, parsed);
@@ -72,7 +72,7 @@ export class DocumentNotificationService {
    */
   getAcknowledgedDocIds(): Set<string> {
     try {
-      const data = localStorage.getItem(this.ACK_KEY);
+      const data = sessionStorage.getItem(this.ACK_KEY);
       return data ? new Set(JSON.parse(data)) : new Set();
     } catch {
       return new Set();
@@ -103,7 +103,7 @@ export class DocumentNotificationService {
     this.markAllLocalAsRead();
 
     try {
-      localStorage.setItem(this.ACK_KEY, JSON.stringify(Array.from(ackSet)));
+      sessionStorage.setItem(this.ACK_KEY, JSON.stringify(Array.from(ackSet)));
     } catch {
       // ignore
     }
@@ -167,7 +167,7 @@ export class DocumentNotificationService {
     let currentUserId = '';
     let currentUsername = '';
     try {
-      const u = JSON.parse(localStorage.getItem('user') || '{}');
+      const u = JSON.parse(sessionStorage.getItem('user') || '{}');
       currentUserId = u.id ? String(u.id).toLowerCase() : '';
       currentUsername = (u.username || u.name || '').toLowerCase();
     } catch {}
@@ -210,12 +210,12 @@ export class DocumentNotificationService {
    */
   getLocalNotifications(): any[] {
     try {
-      const data = localStorage.getItem(this.LOCAL_NOTIF_KEY);
+      const data = sessionStorage.getItem(this.LOCAL_NOTIF_KEY);
       const list: any[] = data ? JSON.parse(data) : [];
       let currentUserId = '';
       let currentUsername = '';
       try {
-        const u = JSON.parse(localStorage.getItem('user') || '{}');
+        const u = JSON.parse(sessionStorage.getItem('user') || '{}');
         currentUserId = u.id ? String(u.id).toLowerCase() : '';
         currentUsername = (u.username || u.name || '').toLowerCase();
       } catch {}
@@ -236,7 +236,7 @@ export class DocumentNotificationService {
     try {
       const existing = this.getLocalNotifications();
       const updated = existing.map(n => n.id === id ? { ...n, is_read: true } : n);
-      localStorage.setItem(this.LOCAL_NOTIF_KEY, JSON.stringify(updated));
+      sessionStorage.setItem(this.LOCAL_NOTIF_KEY, JSON.stringify(updated));
     } catch {
       // ignore
     }
@@ -246,7 +246,7 @@ export class DocumentNotificationService {
     try {
       const existing = this.getLocalNotifications();
       const updated = existing.map(n => ({ ...n, is_read: true }));
-      localStorage.setItem(this.LOCAL_NOTIF_KEY, JSON.stringify(updated));
+      sessionStorage.setItem(this.LOCAL_NOTIF_KEY, JSON.stringify(updated));
       this.clearDocBadge();
     } catch {
       // ignore
@@ -261,9 +261,9 @@ export class DocumentNotificationService {
     this.docBadgeCount.set(val);
     try {
       if (val === 0) {
-        localStorage.removeItem(this.STORAGE_KEY);
+        sessionStorage.removeItem(this.STORAGE_KEY);
       } else {
-        localStorage.setItem(this.STORAGE_KEY, String(val));
+        sessionStorage.setItem(this.STORAGE_KEY, String(val));
       }
     } catch {
       // ignore

@@ -851,10 +851,20 @@ export class AssignmentsComponent implements OnInit {
           const activeBranch = this.selectedBranchFilter();
           if (activeBranch) {
             const bMatch = activeBranch.trim().toLowerCase();
+            const matchedBranchObj = (allBranchesList || []).find(
+              (b: any) => (b.name || '').trim().toLowerCase() === bMatch || String(b.id) === bMatch
+            );
+            const matchedBranchId = matchedBranchObj ? String(matchedBranchObj.id) : null;
             data = data.filter((r: any) => {
               const rName = (r.branch_name || '').trim().toLowerCase();
               const rId = String(r.branch_id || '');
-              const hasSubDeptMatch = r.sub_dept_stats?.subDeptNames?.some((sdn: string) => sdn.toLowerCase() === bMatch);
+              const hasSubDeptMatch =
+                r.sub_dept_stats?.subDeptNames?.some((sdn: string) => sdn.toLowerCase() === bMatch) ||
+                (r.tasks || []).some((t: any) => {
+                  const tSubName = (t.sub_dept_name || '').trim().toLowerCase();
+                  const tSubId = t.sub_dept_id != null ? String(t.sub_dept_id) : '';
+                  return tSubName === bMatch || tSubId === bMatch || (matchedBranchId !== null && tSubId === matchedBranchId);
+                });
               if (activeSubDept && (activeSubDept.toUpperCase() === 'DIRECT' || activeSubDept.toUpperCase() === 'HEAD' || activeSubDept.toUpperCase() === 'MAIN')) {
                 return rName === bMatch || rId === bMatch;
               }
@@ -1370,7 +1380,7 @@ export class AssignmentsComponent implements OnInit {
     const formattedTimeline = `${year}-${month}-${day}`;
 
     const user = this.auth.currentUser();
-    const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
+    const storedUser = JSON.parse(sessionStorage.getItem('user') || '{}');
     const userId = user?.id ?? storedUser?.id ?? storedUser?.user_id ?? storedUser?.userId;
     const userName = user?.name || user?.full_name || user?.fullName || user?.username || storedUser?.name || storedUser?.full_name || storedUser?.username;
     const userRole = user?.role || user?.designation || storedUser?.role || storedUser?.designation;

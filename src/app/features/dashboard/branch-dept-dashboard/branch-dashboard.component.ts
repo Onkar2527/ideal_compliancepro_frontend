@@ -5,6 +5,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { ComplianceApiService } from '../../../core/services/api/compliance-api.service';
+import { detectSubDepartmentUser } from '../../../core/guards/role.guard';
 
 export interface SubDeptTaskStats {
   total: number;
@@ -57,6 +58,7 @@ export class BranchDashboardComponent implements OnInit, OnChanges {
 
   recentWorksheets: any[] = [];
   private isLoadingSubDept = false;
+  private cachedBranchesList: any[] = [];
 
   ngOnInit() {
     this.initRecentWorksheets();
@@ -87,6 +89,7 @@ export class BranchDashboardComponent implements OnInit, OnChanges {
     this.api.getBranches().pipe(
       catchError(() => of([]))
     ).subscribe((branches: any[]) => {
+      this.cachedBranchesList = branches || [];
       if (!userBranchId && userBranchName) {
         const found = (branches || []).find((b: any) => (b.name || '').trim().toLowerCase() === userBranchName);
         if (found) userBranchId = found.id;
@@ -299,6 +302,11 @@ export class BranchDashboardComponent implements OnInit, OnChanges {
   get branchDisplayName(): string {
     const u = this.currentUser;
     return u?.branch_name || u?.branchName || 'Department / Branch Unit';
+  }
+
+  get isSubDepartmentUser(): boolean {
+    const branches = this.cachedBranchesList.length > 0 ? this.cachedBranchesList : this.api.getCachedBranches();
+    return detectSubDepartmentUser(this.currentUser, branches);
   }
 
   get totalTasks(): number {

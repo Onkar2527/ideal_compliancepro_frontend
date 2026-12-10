@@ -181,7 +181,7 @@ export class NotificationsComponent implements OnInit {
         let currentUserId = '';
         let currentUsername = '';
         try {
-          const user = JSON.parse(localStorage.getItem('user') || '{}');
+          const user = JSON.parse(sessionStorage.getItem('user') || '{}');
           currentUserId = user.id ? String(user.id) : '';
           currentUsername = user.username ? String(user.username) : '';
         } catch {}
