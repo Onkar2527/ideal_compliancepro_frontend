@@ -515,7 +515,7 @@
         </div>
       </section>
 
-      <!-- Section: Add & Assign Tasks (Simple 2-Step Guided Flow) -->
+      <!-- Section: Unified Single-Tab Task Selection & Assignment -->
       <section class="drawer-section">
         <div class="section-heading">
           <span class="section-kicker">Tasks in This Set</span>
@@ -525,251 +525,139 @@
           </span>
         </div>
 
-        <!-- Simple 2-Step Switcher + Create New Task -->
+        <!-- Top Controls: View Filter Pills + Create New Task -->
         <div class="task-mapper-nav">
           <div class="task-mapper-tabs" role="tablist">
-            <button type="button" class="task-mapper-tab" [class.active]="mapTasksTab() === 'available'"
-              (click)="mapTasksTab.set('available')" role="tab">
-              <span class="tab-step-num">1</span>
-              <span>Choose Tasks</span>
-              <span class="tab-count-pill">{{ filteredAvailableTasks().length }}</span>
+            <button type="button" class="task-mapper-tab" [class.active]="unifiedViewFilter() === 'all'"
+              (click)="unifiedViewFilter.set('all')" role="tab">
+              <span>All Tasks</span>
+              <span class="tab-count-pill">{{ unifiedAllCount() }}</span>
             </button>
 
-            <button type="button" class="task-mapper-tab tab-selected" [class.active]="mapTasksTab() === 'selected'"
-              (click)="mapTasksTab.set('selected')" role="tab">
-              <span class="tab-step-num">2</span>
-              <span>Assign Person &amp; Dates</span>
-              <span class="tab-count-pill">{{ targetTasks.length }}</span>
+            <button type="button" class="task-mapper-tab tab-selected" [class.active]="unifiedViewFilter() === 'added'"
+              (click)="unifiedViewFilter.set('added')" role="tab">
+              <i class="pi pi-check-circle text-xs"></i>
+              <span>Added in Set</span>
+              <span class="tab-count-pill">{{ unifiedAddedCount() }}</span>
+            </button>
+
+            <button type="button" class="task-mapper-tab" [class.active]="unifiedViewFilter() === 'unadded'"
+              (click)="unifiedViewFilter.set('unadded')" role="tab">
+              <span>Not Added</span>
+              <span class="tab-count-pill">{{ unifiedUnaddedCount() }}</span>
             </button>
           </div>
 
-          <div class="flex align-items-center gap-2">
+          <div class="flex align-items-center gap-2 flex-wrap">
+            <button *ngIf="visibleUnaddedTasks().length > 0" pButton
+              [label]="'Add All Shown (' + visibleUnaddedTasks().length + ')'" icon="pi pi-plus-circle" size="small"
+              severity="primary" [outlined]="true" styleClass="text-xs font-semibold px-3"
+              (click)="addAllVisibleUnifiedTasks()"></button>
+
+            <button *ngIf="targetTasks.length > 0" pButton label="Remove All" icon="pi pi-trash" size="small"
+              severity="danger" [outlined]="true" styleClass="text-xs font-semibold px-2.5"
+              (click)="removeAllSelectedTasks()"></button>
+
             <button pButton label="Create New Task" icon="pi pi-plus" size="small" severity="primary"
               styleClass="text-xs font-semibold px-3" (click)="openCreateTaskChoice()"
-              pTooltip="Add a brand new task (one by one or from Excel/CSV)"
-              tooltipPosition="top"></button>
+              pTooltip="Add a brand new task (one by one or from Excel/CSV)" tooltipPosition="top"></button>
           </div>
         </div>
 
-        <!-- Plain-Language Guide -->
-        <div class="task-mapper-helper" *ngIf="mapTasksTab() === 'available'">
+        <!-- Plain-Language 1-Line Guide -->
+        <div class="task-mapper-helper">
           <i class="pi pi-info-circle text-primary"></i>
           <span>
-            <strong>Step 1:</strong> Click <strong>+ Add</strong> next to the tasks you want (or click <strong>Add All</strong>), then go to <strong>2. Assign Person &amp; Dates</strong>.
-          </span>
-        </div>
-        <div class="task-mapper-helper" *ngIf="mapTasksTab() === 'selected'">
-          <i class="pi pi-info-circle text-emerald-600"></i>
-          <span>
-            <strong>Step 2:</strong> Choose <strong>who will do each task</strong> and its <strong>last date</strong>. To update many tasks together, tick their boxes or use <strong>Set for All</strong> below.
+            Click <strong>+ Add</strong> on any task to include it in this set. Once added, choose its <strong>Assign To</strong> person/dept, <strong>Last Date</strong>, or <strong>File</strong>.
           </span>
         </div>
 
-        <!-- ══ STEP 1: Choose Tasks ══ -->
-        <div class="dual-panel" *ngIf="mapTasksTab() === 'available'">
+        <!-- Unified Panel -->
+        <div class="dual-panel">
+          <!-- Row A: Search & Category / Circular Filter -->
           <div class="dual-panel-header-available">
             <div class="flex align-items-center gap-2 flex-1 flex-wrap">
               <p-iconfield iconPosition="left" class="flex-1" style="min-width: 220px; max-width: 420px;">
                 <p-inputicon styleClass="pi pi-search text-xs" />
                 <input pInputText type="text" [ngModel]="availableSearchText()"
-                  (ngModelChange)="availableSearchText.set($event)" placeholder="Search tasks..."
-                  class="w-full h-2rem text-xs" />
+                  (ngModelChange)="availableSearchText.set($event)" placeholder="Search tasks by name, category, or importance..."
+                  class="w-full h-2rem text-xs bg-white" />
               </p-iconfield>
 
               <p-select *ngIf="newTaskSetType() === 'REGULAR'" [options]="circularFilterOptions()"
                 [ngModel]="formCircularFilter()" (ngModelChange)="formCircularFilter.set($event)"
                 (onShow)="ensureCircularsLoaded()" placeholder="All Circulars" [showClear]="true" optionLabel="label"
                 optionValue="value" [filter]="true" filterBy="label" class="w-16rem"
-                styleClass="h-2rem text-xs flex align-items-center" panelStyleClass="circular-dropdown-panel"
+                styleClass="h-2rem text-xs flex align-items-center bg-white" panelStyleClass="circular-dropdown-panel"
                 appendTo="body"></p-select>
 
-              <p-select *ngIf="newTaskSetType() === 'INTERNAL' && taskHeaderOptions().length > 0"
+              <p-select *ngIf="taskHeaderOptions().length > 0"
                 [options]="taskHeaderOptions()" [ngModel]="availableHeaderFilter()"
                 (ngModelChange)="availableHeaderFilter.set($event)" placeholder="All Categories" [showClear]="true"
-                class="w-16rem" styleClass="h-2rem text-xs flex align-items-center"
+                class="w-16rem" styleClass="h-2rem text-xs flex align-items-center bg-white"
                 panelStyleClass="header-dropdown-panel" appendTo="body"></p-select>
             </div>
-
-            <div class="flex align-items-center gap-2">
-              <button pButton [label]="'Add All (' + filteredAvailableTasks().length + ')'" icon="pi pi-plus-circle"
-                size="small" severity="primary" [outlined]="true" [disabled]="filteredAvailableTasks().length === 0"
-                styleClass="h-2rem text-xs font-semibold px-3" (click)="addAllAvailableTasks()"></button>
-              <button pButton *ngIf="targetTasks.length > 0"
-                [label]="'Next: Assign (' + targetTasks.length + ')'" icon="pi pi-arrow-right" iconPos="right"
-                size="small" severity="success" styleClass="h-2rem text-xs font-semibold px-3"
-                (click)="mapTasksTab.set('selected')"></button>
-            </div>
           </div>
 
-          <div style="min-height: 22rem; display: flex; flex-direction: column;">
-            <p-table [value]="filteredAvailableTasks()" [paginator]="true" [rows]="8"
-              [rowsPerPageOptions]="[8, 15, 30, 50]" [loading]="loadingFormDetails() || loadingPreviousTasks()"
-              styleClass="p-datatable-sm p-datatable-striped">
-              <ng-template pTemplate="header">
-                <tr>
-                  <th style="width: 48px; text-align: center; padding: 0.55rem 0.35rem;">#</th>
-                  <th style="padding: 0.55rem 0.75rem;">Task</th>
-                  <th style="width: 110px; text-align: center; padding: 0.55rem 0.5rem;">Importance</th>
-                  <th style="width: 115px; text-align: center; padding: 0.55rem 0.5rem;">Action</th>
-                </tr>
-              </ng-template>
-
-              <ng-template pTemplate="body" let-task let-i="rowIndex">
-                <tr>
-                  <td style="text-align: center; font-weight: 700; color: #64748b; font-size: 0.78rem; padding: 0.55rem 0.35rem;">
-                    {{ i + 1 }}
-                  </td>
-                  <td class="task-desc-cell" style="font-size: 0.85rem; line-height: 1.45; padding: 0.55rem 0.75rem;">
-                    <div style="font-weight: 500; color: var(--text-color, #0f172a);" [title]="task.description">
-                      {{ task.description }}
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 0.4rem; margin-top: 0.3rem; flex-wrap: wrap;">
-                      <span *ngIf="task.header_name" class="chip-subtle task-tag-header">
-                        <i class="pi pi-tag" style="font-size: 0.6rem;"></i> {{ task.header_name }}
-                      </span>
-                      <span *ngIf="task.authority_name" class="chip-subtle task-tag-authority">
-                        <i class="pi pi-shield" style="font-size: 0.6rem;"></i> {{ task.authority_name }}
-                      </span>
-                    </div>
-                  </td>
-                  <td style="text-align: center; padding: 0.55rem 0.5rem;">
-                    <p-tag [value]="task.priority || 'MEDIUM'" [severity]="getPrioritySeverity(task.priority)"
-                      [rounded]="true" styleClass="text-xs font-bold uppercase"></p-tag>
-                  </td>
-                  <td style="text-align: center; padding: 0.55rem 0.5rem;">
-                    <button pButton label="Add" icon="pi pi-plus" size="small" severity="primary"
-                      styleClass="h-2rem text-xs font-semibold px-3"
-                      (click)="addSingleTask(task)"></button>
-                  </td>
-                </tr>
-              </ng-template>
-
-              <ng-template pTemplate="emptymessage">
-                <tr>
-                  <td colspan="4" style="text-align: center; padding: 3rem 1rem; color: #64748b;">
-                    <i class="pi pi-inbox text-3xl text-slate-300 block mb-2"></i>
-                    <span class="text-sm font-semibold text-slate-700 block">No tasks left to add</span>
-                    <small class="text-xs text-slate-400">Clear your search/filter above, or click <strong>Create New Task</strong>.</small>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </div>
-        </div>
-
-        <!-- ══ STEP 2: Assign Person & Dates ══ -->
-        <div class="dual-panel" *ngIf="mapTasksTab() === 'selected'">
-          <!-- Row A: Search & Quick Actions -->
-          <div class="dual-panel-header-selected">
-            <div class="flex align-items-center gap-2 flex-1 flex-wrap">
-              <p-iconfield iconPosition="left" class="flex-1" style="min-width: 220px; max-width: 440px;">
-                <p-inputicon styleClass="pi pi-search text-xs" />
-                <input pInputText type="text" [ngModel]="selectedSearchText()"
-                  (ngModelChange)="selectedSearchText.set($event)" placeholder="Search added tasks..."
-                  class="w-full h-2rem text-xs bg-white" />
-              </p-iconfield>
-
-              <button pButton label="Add More Tasks" icon="pi pi-plus" size="small" severity="secondary" [outlined]="true"
-                styleClass="h-2rem text-xs font-semibold px-2.5 bg-white"
-                (click)="mapTasksTab.set('available')"></button>
-            </div>
-
-            <div class="flex align-items-center gap-2">
-              <span *ngIf="checkedTaskCount() > 0" class="group-badge animate-fadein">
-                <i class="pi pi-check-circle"></i> {{ checkedTaskCount() }} Ticked
-              </span>
-              <button *ngIf="checkedTaskCount() > 0" pButton label="Untick All" icon="pi pi-times" size="small"
-                severity="secondary" [outlined]="true" styleClass="h-2rem text-xs font-semibold px-2.5 bg-white"
-                (click)="clearCheckedTasks()"></button>
-
-              <button *ngIf="targetTasks.length > 0 && checkedTaskCount() === 0" pButton label="Remove All"
-                icon="pi pi-trash" size="small" severity="danger" [outlined]="true"
-                styleClass="h-2rem text-xs font-semibold px-2.5 bg-white" (click)="removeAllSelectedTasks()"></button>
-            </div>
-          </div>
-
-          <!-- Row B: Simple Bulk Setup Strip -->
-          <div *ngIf="targetTasks.length > 0" class="bulk-action-strip" [class.is-checked]="checkedTaskCount() > 0">
+          <!-- Row B: Quick Bulk Setup for Shown Added Tasks -->
+          <div *ngIf="visibleAddedTasks().length > 0" class="bulk-action-strip">
             <div class="flex align-items-center gap-2 flex-wrap">
-              <span class="text-xs font-bold whitespace-nowrap"
-                [class]="checkedTaskCount() > 0 ? 'text-blue-900' : 'text-slate-700'">
-                <i class="pi mr-1" [class]="checkedTaskCount() > 0 ? 'pi-check-square text-primary' : 'pi-users text-slate-500'"></i>
-                {{ checkedTaskCount() > 0 ? 'Set for ' + checkedTaskCount() + ' Ticked Tasks:' : 'Set for All ' + targetTasks.length + ' Tasks:' }}
+              <span class="text-xs font-bold text-slate-700 whitespace-nowrap">
+                <i class="pi pi-users text-slate-500 mr-1"></i>
+                {{ hasActiveUnifiedFilter()
+                  ? 'Set for ' + visibleAddedTasks().length + ' Shown Added:'
+                  : 'Set for All ' + visibleAddedTasks().length + ' Added Tasks:' }}
               </span>
 
               <ng-container *ngIf="showDeptColumn()">
-                <p-select *ngIf="checkedTaskCount() === 0" [options]="branchDropdownOptions()"
-                  [ngModel]="bulkSelectedSubDeptId()" (onChange)="applyBulkSubDeptToSelectedTasks($event.value)"
-                  optionLabel="label" optionValue="value" placeholder="My Own Department"
-                  styleClass="h-2rem text-xs bulk-assign-select bg-white"
+                <p-select [options]="branchDropdownOptions()" [ngModel]="bulkSelectedSubDeptId()"
+                  (onChange)="applySubDeptToVisibleAdded($event.value)" optionLabel="label" optionValue="value"
+                  placeholder="My Own Department" styleClass="h-2rem text-xs bulk-assign-select bg-white"
                   [style]="{ 'min-width': '220px', 'max-width': '280px' }" panelStyleClass="subdept-dropdown-panel"
                   appendTo="body" [showClear]="true"></p-select>
-
-                <p-select *ngIf="checkedTaskCount() > 0" [options]="branchDropdownOptions()"
-                  [ngModel]="groupSelectedSubDeptId()" (onChange)="applyGroupSubDeptToCheckedTasks($event.value)"
-                  optionLabel="label" optionValue="value"
-                  [placeholder]="'Choose Person / Dept...'"
-                  styleClass="h-2rem text-xs border-blue-400 font-semibold bg-white"
-                  [style]="{ 'min-width': '220px', 'max-width': '280px' }" panelStyleClass="subdept-dropdown-panel"
-                  appendTo="body" [showClear]="false"></p-select>
               </ng-container>
             </div>
 
             <div class="flex align-items-center gap-1.5 flex-wrap">
               <span class="text-xs font-semibold text-slate-600">Due in:</span>
-
-              <ng-container *ngIf="checkedTaskCount() === 0">
-                <button type="button" (click)="applyDaysToAllSelectedTasks(10)" class="due-preset-btn"
-                  [class.preset-active]="activeDueDaysPreset() === 10">10 Days</button>
-                <button type="button" (click)="applyDaysToAllSelectedTasks(20)" class="due-preset-btn"
-                  [class.preset-active]="activeDueDaysPreset() === 20">20 Days</button>
-                <button type="button" (click)="applyDaysToAllSelectedTasks(30)" class="due-preset-btn"
-                  [class.preset-active]="activeDueDaysPreset() === 30">30 Days</button>
-                <span class="text-xs text-slate-500 ml-1">or Date:</span>
-                <input type="date" [ngModel]="bulkSelectedDueDate()" (ngModelChange)="applyCustomDueDateToAll($event)"
-                  class="due-custom-date-input" />
-              </ng-container>
-
-              <ng-container *ngIf="checkedTaskCount() > 0">
-                <button type="button" (click)="applyDaysToSelectedTasks(10)" class="due-preset-btn">10 Days</button>
-                <button type="button" (click)="applyDaysToSelectedTasks(20)" class="due-preset-btn">20 Days</button>
-                <button type="button" (click)="applyDaysToSelectedTasks(30)" class="due-preset-btn">30 Days</button>
-                <span class="text-xs text-slate-500 ml-1">or Date:</span>
-                <input type="date" [ngModel]="bulkSelectedDueDate()" (ngModelChange)="applyCustomDueDateToSelected($event)"
-                  class="due-custom-date-input" />
-                <button pButton [label]="'Remove (' + checkedTaskCount() + ')'" icon="pi pi-trash" size="small"
-                  severity="danger" [outlined]="true" styleClass="h-1.85rem text-xs font-semibold px-2.5 ml-1 bg-white"
-                  (click)="removeCheckedTasks()"></button>
-              </ng-container>
+              <button type="button" (click)="applyDaysToVisibleAdded(10)" class="due-preset-btn"
+                [class.preset-active]="activeDueDaysPreset() === 10">10 Days</button>
+              <button type="button" (click)="applyDaysToVisibleAdded(20)" class="due-preset-btn"
+                [class.preset-active]="activeDueDaysPreset() === 20">20 Days</button>
+              <button type="button" (click)="applyDaysToVisibleAdded(30)" class="due-preset-btn"
+                [class.preset-active]="activeDueDaysPreset() === 30">30 Days</button>
+              <span class="text-xs text-slate-500 ml-1">or Date:</span>
+              <input type="date" [ngModel]="bulkSelectedDueDate()"
+                (ngModelChange)="applyCustomDueDateToVisibleAdded($event)" class="due-custom-date-input" />
             </div>
           </div>
 
-          <!-- Selected Tasks Table -->
+          <!-- Single Unified Table -->
           <div style="min-height: 22rem; display: flex; flex-direction: column;">
-            <p-table [value]="filteredSelectedTasks()" [paginator]="true" [rows]="8"
-              [rowsPerPageOptions]="[8, 15, 30, 50]" [loading]="loadingFormDetails()"
+            <p-table [value]="filteredUnifiedTasks()" [paginator]="true" [rows]="8"
+              [rowsPerPageOptions]="[8, 15, 30, 50]" [loading]="loadingFormDetails() || loadingPreviousTasks()"
               styleClass="p-datatable-sm p-datatable-striped">
               <ng-template pTemplate="header">
                 <tr>
-                  <th style="width: 44px; text-align: center; padding: 0.55rem 0.35rem;">
-                    <input type="checkbox" class="task-row-checkbox" [checked]="isAllSelectedTasksChecked()"
-                      (change)="toggleAllSelectedTasksCheck()" pTooltip="Tick / Untick visible rows"
-                      tooltipPosition="top" />
-                  </th>
+                  <th style="width: 100px; text-align: center; padding: 0.55rem 0.4rem;">In Set</th>
                   <th style="width: 44px; text-align: center; padding: 0.55rem 0.35rem;">#</th>
                   <th style="padding: 0.55rem 0.75rem;">Task</th>
-                  <th style="width: 130px; text-align: center; padding: 0.55rem 0.4rem;">File</th>
+                  <th style="width: 125px; text-align: center; padding: 0.55rem 0.4rem;">File</th>
                   <th *ngIf="showDeptColumn()" style="width: 230px; padding: 0.55rem 0.5rem;">Assign To</th>
                   <th style="width: 150px; padding: 0.55rem 0.5rem;">Last Date</th>
-                  <th style="width: 72px; text-align: center; white-space: nowrap; padding: 0.55rem 0.4rem;">Remove</th>
                 </tr>
               </ng-template>
 
               <ng-template pTemplate="body" let-task let-i="rowIndex">
-                <tr [class.row-checked]="isTaskChecked(task.id)">
-                  <td style="width: 44px; text-align: center; padding: 0.55rem 0.35rem;">
-                    <input type="checkbox" class="task-row-checkbox" [checked]="isTaskChecked(task.id)"
-                      (change)="toggleTaskCheck(task.id)" />
+                <tr [class.unified-row-added]="task._isAdded">
+                  <td style="width: 100px; text-align: center; padding: 0.55rem 0.4rem;">
+                    <button type="button" (click)="toggleUnifiedTask(task)"
+                      [class]="task._isAdded ? 'status-toggle-added' : 'status-toggle-add'"
+                      [pTooltip]="task._isAdded ? 'Click to remove from this set' : 'Click to add to this set'"
+                      tooltipPosition="top">
+                      <i class="pi" [class]="task._isAdded ? 'pi-check' : 'pi-plus'" style="font-size: 0.7rem;"></i>
+                      <span>{{ task._isAdded ? 'Added' : 'Add' }}</span>
+                    </button>
                   </td>
                   <td style="width: 44px; text-align: center; font-weight: 700; color: #64748b; font-size: 0.78rem; padding: 0.55rem 0.35rem;">
                     {{ i + 1 }}
@@ -786,69 +674,70 @@
                         [rounded]="true" styleClass="text-xs font-bold uppercase"></p-tag>
                     </div>
                   </td>
-                  <td style="width: 130px; text-align: center; padding: 0.55rem 0.4rem;">
-                    <div *ngIf="task.file_url"
-                      style="display: inline-flex; align-items: center; gap: 0.25rem; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 4px; padding: 0.15rem 0.4rem; font-size: 0.7rem; color: #065f46; font-weight: 600; max-width: 120px;">
-                      <i class="pi pi-paperclip" style="font-size: 0.7rem; color: #059669; flex-shrink: 0;"></i>
-                      <span style="max-width: 55px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
-                        [title]="cleanFileName(task.file_name || task.file_url)">
-                        {{ cleanFileName(task.file_name || task.file_url) }}
-                      </span>
-                      <button type="button" (click)="downloadTaskFile(task.file_url, task.file_name)"
-                        pTooltip="Download" tooltipPosition="top"
-                        style="background: transparent; border: none; cursor: pointer; color: #059669; padding: 0 0.05rem; font-size: 0.7rem; display: inline-flex; align-items: center;">
-                        <i class="pi pi-download"></i>
-                      </button>
-                      <label pTooltip="Change File" tooltipPosition="top"
-                        style="cursor: pointer; color: #0284c7; padding: 0 0.05rem; font-size: 0.7rem; display: inline-flex; align-items: center; margin: 0;">
-                        <i class="pi pi-sync"></i>
-                        <input type="file" style="display: none;" (change)="onSelectedTaskFileUpload($event, task)" />
-                      </label>
-                      <button type="button" (click)="removeTaskFile(task)"
-                        pTooltip="Remove File" tooltipPosition="top"
-                        style="background: transparent; border: none; cursor: pointer; color: #dc2626; padding: 0 0.05rem; font-size: 0.7rem; display: inline-flex; align-items: center;">
-                        <i class="pi pi-times"></i>
-                      </button>
-                    </div>
+                  <td style="width: 125px; text-align: center; padding: 0.55rem 0.4rem;">
+                    <ng-container *ngIf="task._isAdded; else unaddedFileCell">
+                      <div *ngIf="task.file_url"
+                        style="display: inline-flex; align-items: center; gap: 0.25rem; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 4px; padding: 0.15rem 0.4rem; font-size: 0.7rem; color: #065f46; font-weight: 600; max-width: 115px;">
+                        <i class="pi pi-paperclip" style="font-size: 0.7rem; color: #059669; flex-shrink: 0;"></i>
+                        <span style="max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                          [title]="cleanFileName(task.file_name || task.file_url)">
+                          {{ cleanFileName(task.file_name || task.file_url) }}
+                        </span>
+                        <button type="button" (click)="downloadTaskFile(task.file_url, task.file_name)"
+                          pTooltip="Download" tooltipPosition="top"
+                          style="background: transparent; border: none; cursor: pointer; color: #059669; padding: 0 0.05rem; font-size: 0.7rem; display: inline-flex; align-items: center;">
+                          <i class="pi pi-download"></i>
+                        </button>
+                        <label pTooltip="Change File" tooltipPosition="top"
+                          style="cursor: pointer; color: #0284c7; padding: 0 0.05rem; font-size: 0.7rem; display: inline-flex; align-items: center; margin: 0;">
+                          <i class="pi pi-sync"></i>
+                          <input type="file" style="display: none;" (change)="onUnifiedTaskFileUpload($event, task)" />
+                        </label>
+                        <button type="button" (click)="removeTaskFile(task)"
+                          pTooltip="Remove File" tooltipPosition="top"
+                          style="background: transparent; border: none; cursor: pointer; color: #dc2626; padding: 0 0.05rem; font-size: 0.7rem; display: inline-flex; align-items: center;">
+                          <i class="pi pi-times"></i>
+                        </button>
+                      </div>
 
-                    <div *ngIf="!task.file_url" style="display: flex; justify-content: center;">
-                      <label style="display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.6rem; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 6px; font-size: 0.72rem; font-weight: 600; color: #475569; cursor: pointer; white-space: nowrap;">
-                        <i *ngIf="uploadingTaskId() !== task.id" class="pi pi-upload" style="font-size: 0.7rem;"></i>
-                        <i *ngIf="uploadingTaskId() === task.id" class="pi pi-spin pi-spinner" style="font-size: 0.7rem; color: #4f46e5;"></i>
-                        <span>{{ uploadingTaskId() === task.id ? 'Uploading...' : 'Upload' }}</span>
-                        <input type="file" style="display: none;" [disabled]="uploadingTaskId() === task.id"
-                          (change)="onSelectedTaskFileUpload($event, task)" />
-                      </label>
-                    </div>
+                      <div *ngIf="!task.file_url" style="display: flex; justify-content: center;">
+                        <label style="display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.6rem; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 6px; font-size: 0.72rem; font-weight: 600; color: #475569; cursor: pointer; white-space: nowrap;">
+                          <i *ngIf="uploadingTaskId() !== task.id" class="pi pi-upload" style="font-size: 0.7rem;"></i>
+                          <i *ngIf="uploadingTaskId() === task.id" class="pi pi-spin pi-spinner" style="font-size: 0.7rem; color: #4f46e5;"></i>
+                          <span>{{ uploadingTaskId() === task.id ? 'Uploading...' : 'Upload' }}</span>
+                          <input type="file" style="display: none;" [disabled]="uploadingTaskId() === task.id"
+                            (change)="onUnifiedTaskFileUpload($event, task)" />
+                        </label>
+                      </div>
+                    </ng-container>
+                    <ng-template #unaddedFileCell>
+                      <span class="text-xs text-slate-400">—</span>
+                    </ng-template>
                   </td>
                   <td *ngIf="showDeptColumn()" style="width: 230px; padding: 0.55rem 0.5rem;">
-                    <p-select [options]="branchDropdownOptions()" [ngModel]="task.sub_dept_id"
-                      (onChange)="onTaskSubDeptChanged(task, $event.value)" optionLabel="label" optionValue="value"
-                      placeholder="My Own Department" styleClass="w-full h-2rem text-xs"
+                    <p-select *ngIf="task._isAdded" [options]="branchDropdownOptions()" [ngModel]="task.sub_dept_id"
+                      (onChange)="onUnifiedTaskSubDeptChanged(task, $event.value)" optionLabel="label" optionValue="value"
+                      placeholder="My Own Department" styleClass="w-full h-2rem text-xs bg-white"
                       panelStyleClass="subdept-dropdown-panel" appendTo="body" [showClear]="true">
                     </p-select>
+                    <span *ngIf="!task._isAdded" class="text-xs text-slate-400 italic">Add task to assign</span>
                   </td>
                   <td style="width: 150px; padding: 0.55rem 0.5rem;">
-                    <input type="date" pInputText [(ngModel)]="task.due_date" class="w-full h-2rem text-xs"
-                      style="padding: 0.25rem 0.45rem;" />
-                  </td>
-                  <td style="width: 72px; text-align: center; padding: 0.55rem 0.4rem;">
-                    <button pButton icon="pi pi-trash" size="small" [rounded]="true" severity="danger" [text]="true"
-                      styleClass="w-2rem h-2rem" pTooltip="Remove this task" tooltipPosition="top"
-                      (click)="removeSingleTask(task)"></button>
+                    <input *ngIf="task._isAdded" type="date" pInputText [ngModel]="task.due_date"
+                      (ngModelChange)="onUnifiedTaskDueDateChanged(task, $event)"
+                      class="w-full h-2rem text-xs bg-white" style="padding: 0.25rem 0.45rem;" />
+                    <span *ngIf="!task._isAdded" class="text-xs text-slate-400">—</span>
                   </td>
                 </tr>
               </ng-template>
 
               <ng-template pTemplate="emptymessage">
                 <tr>
-                  <td [attr.colspan]="showDeptColumn() ? 7 : 6"
+                  <td [attr.colspan]="showDeptColumn() ? 6 : 5"
                     style="text-align: center; padding: 3rem 1rem; color: #64748b;">
-                    <i class="pi pi-check-circle text-3xl text-emerald-300 block mb-2"></i>
-                    <span class="text-sm font-semibold text-slate-700 block">No tasks added yet</span>
-                    <small class="text-xs text-slate-400 block mb-3">Click <strong>1. Choose Tasks</strong> to pick tasks for this set.</small>
-                    <button pButton label="Go to Choose Tasks" icon="pi pi-list" size="small" severity="primary"
-                      (click)="mapTasksTab.set('available')"></button>
+                    <i class="pi pi-inbox text-3xl text-slate-300 block mb-2"></i>
+                    <span class="text-sm font-semibold text-slate-700 block">No matching tasks found</span>
+                    <small class="text-xs text-slate-400">Clear your search/filter above, or click <strong>Create New Task</strong>.</small>
                   </td>
                 </tr>
               </ng-template>

@@ -203,6 +203,58 @@ import { DateFieldComponent } from '../../shared/components/form/date-field/date
       min-width: 9.5rem;
     }
 
+    /* ── Unified Single-Table Task Mapper ── */
+    .unified-row-added {
+      background: #f0fdf4 !important;
+    }
+    .unified-row-added:hover {
+      background: #dcfce7 !important;
+    }
+    :root[class*='app-dark'] .unified-row-added,
+    .app-dark .unified-row-added {
+      background: rgba(6, 78, 59, 0.25) !important;
+    }
+    .status-toggle-added {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.3rem;
+      padding: 0.3rem 0.65rem;
+      border-radius: 9999px;
+      border: 1.5px solid #10b981;
+      background: #ecfdf5;
+      color: #047857;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .status-toggle-added:hover {
+      background: #fef2f2;
+      border-color: #ef4444;
+      color: #dc2626;
+    }
+    .status-toggle-add {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.3rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: 9999px;
+      border: 1.5px solid #2563eb;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .status-toggle-add:hover {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+    }
     /* ── Full-Width Step-Based Task Mapper ── */
     .task-mapper-nav {
       display: flex;
@@ -1283,6 +1335,7 @@ export class TaskSetsComponent implements OnInit {
   selectedTaskSet: any = null;
   showBranchAssignment = signal(false);
   mapTasksTab = signal<'available' | 'selected'>('available');
+  unifiedViewFilter = signal<'all' | 'added' | 'unadded'>('all');
 
   toggleDrawerFullScreen() {
     this.isDrawerFullScreen.update(v => !v);
@@ -2504,7 +2557,8 @@ export class TaskSetsComponent implements OnInit {
   });
 
   taskHeaderOptions = computed(() => {
-    const tasks = this.allTasks();
+    this.selectionTick();
+    const tasks = [...this.targetTasks, ...this.allTasks()];
     const headers = new Set<string>();
     tasks.forEach(t => {
       const h = (t.header_name || '').trim();
@@ -2514,6 +2568,179 @@ export class TaskSetsComponent implements OnInit {
     });
     return Array.from(headers).sort().map(h => ({ label: h, value: h }));
   });
+
+  unifiedTasks = computed(() => {
+    this.selectionTick();
+    const selectedMap = new Map<any, any>();
+    for (const t of this.targetTasks) {
+      t._isAdded = true;
+      selectedMap.set(t.id, t);
+    }
+
+    const combined: any[] = [...this.targetTasks];
+    for (const t of this.allTasks()) {
+      if (!selectedMap.has(t.id)) {
+        combined.push({ ...t, _isAdded: false, sub_dept_id: t.sub_dept_id ?? null, due_date: t.due_date ?? null });
+      }
+    }
+    return combined;
+  });
+
+  filteredUnifiedTasks = computed(() => {
+    const list = this.unifiedTasks();
+    const view = this.unifiedViewFilter();
+    const search = (this.availableSearchText() || '').toLowerCase().trim();
+    const header = this.availableHeaderFilter();
+
+    return list.filter(t => {
+      if (view === 'added' && !t._isAdded) return false;
+      if (view === 'unadded' && t._isAdded) return false;
+      if (header && t.header_name !== header) return false;
+      if (!search) return true;
+      const desc = (t.description || '').toLowerCase();
+      const hName = (t.header_name || '').toLowerCase();
+      const auth = (t.authority_name || '').toLowerCase();
+      const prio = (t.priority || '').toLowerCase();
+      return desc.includes(search) || hName.includes(search) || auth.includes(search) || prio.includes(search);
+    });
+  });
+
+  unifiedAllCount = computed(() => this.unifiedTasks().length);
+  unifiedAddedCount = computed(() => {
+    this.selectionTick();
+    return this.targetTasks.length;
+  });
+  unifiedUnaddedCount = computed(() => this.unifiedTasks().filter(t => !t._isAdded).length);
+  visibleAddedTasks = computed(() => this.filteredUnifiedTasks().filter(t => t._isAdded));
+  visibleUnaddedTasks = computed(() => this.filteredUnifiedTasks().filter(t => !t._isAdded));
+  hasActiveUnifiedFilter = computed(() =>
+    this.unifiedViewFilter() !== 'all' ||
+    !!(this.availableSearchText() || '').trim() ||
+    !!this.availableHeaderFilter()
+  );
+
+  toggleUnifiedTask(task: any): void {
+    if (!task) return;
+    if (task._isAdded) {
+      this.removeSingleTask(task);
+    } else {
+      this.addSingleTask(task);
+    }
+  }
+
+  addAllVisibleUnifiedTasks(): void {
+    const toAdd = this.visibleUnaddedTasks();
+    if (toAdd.length === 0) return;
+    const currentBulkDept = this.bulkSelectedSubDeptId();
+    const tasksToAdd = toAdd.map(t => ({
+      ...t,
+      _isAdded: true,
+      sub_dept_id: (t.sub_dept_id === undefined || t.sub_dept_id === null) ? (currentBulkDept ?? null) : t.sub_dept_id
+    }));
+    this.targetTasks = [...tasksToAdd, ...this.targetTasks];
+    this.selectionTick.set(this.selectionTick() + 1);
+  }
+
+  onUnifiedTaskSubDeptChanged(task: any, deptId: any): void {
+    if (!task._isAdded) {
+      const added = { ...task, _isAdded: true, sub_dept_id: deptId };
+      this.targetTasks = [added, ...this.targetTasks];
+    } else {
+      task.sub_dept_id = deptId;
+    }
+    if (deptId !== null && deptId !== undefined) {
+      this.ensureBranchInSelectedBranches(deptId);
+    }
+    this.selectionTick.set(this.selectionTick() + 1);
+  }
+
+  onUnifiedTaskDueDateChanged(task: any, dueDate: any): void {
+    if (!task._isAdded) {
+      const added = { ...task, _isAdded: true, due_date: dueDate };
+      this.targetTasks = [added, ...this.targetTasks];
+    } else {
+      task.due_date = dueDate;
+    }
+    this.selectionTick.set(this.selectionTick() + 1);
+  }
+
+  onUnifiedTaskFileUpload(event: any, task: any): void {
+    let target = task;
+    if (!task._isAdded) {
+      target = { ...task, _isAdded: true };
+      this.targetTasks = [target, ...this.targetTasks];
+      this.selectionTick.set(this.selectionTick() + 1);
+    }
+    this.onSelectedTaskFileUpload(event, target);
+  }
+
+  applySubDeptToVisibleAdded(deptId: any): void {
+    this.bulkSelectedSubDeptId.set(deptId);
+    const visibleIds = new Set(this.visibleAddedTasks().map(t => t.id));
+    if (visibleIds.size === 0) return;
+
+    this.targetTasks = this.targetTasks.map(t =>
+      visibleIds.has(t.id) ? { ...t, sub_dept_id: deptId } : t
+    );
+    this.selectionTick.set(this.selectionTick() + 1);
+
+    if (deptId !== null && deptId !== undefined) {
+      this.ensureBranchInSelectedBranches(deptId);
+    }
+
+    const deptName = (deptId === null || deptId === undefined)
+      ? 'My Own Department'
+      : (this.branches().find(b => b.id === deptId)?.name || 'Selected Sub-Department');
+
+    this.messageService.add({
+      severity: 'success',
+      summary: 'Assigned',
+      detail: `Assigned "${deptName}" to ${visibleIds.size} task(s).`,
+      life: 2500
+    });
+  }
+
+  applyDaysToVisibleAdded(days: number): void {
+    const visibleIds = new Set(this.visibleAddedTasks().map(t => t.id));
+    if (visibleIds.size === 0) return;
+    this.activeDueDaysPreset.set(days);
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    const dateStr = d.toISOString().split('T')[0];
+
+    this.targetTasks = this.targetTasks.map(t =>
+      visibleIds.has(t.id) ? { ...t, due_date: dateStr } : t
+    );
+    this.selectionTick.set(this.selectionTick() + 1);
+
+    this.messageService.add({
+      severity: 'success',
+      summary: 'Last Date Updated',
+      detail: `Set due date to ${dateStr} (+${days} days) for ${visibleIds.size} task(s).`,
+      life: 2500
+    });
+  }
+
+  applyCustomDueDateToVisibleAdded(dateVal: any): void {
+    const dateStr = this.toDateString(dateVal);
+    if (!dateStr) return;
+    const visibleIds = new Set(this.visibleAddedTasks().map(t => t.id));
+    if (visibleIds.size === 0) return;
+    this.bulkSelectedDueDate.set(dateStr);
+    this.activeDueDaysPreset.set(null);
+
+    this.targetTasks = this.targetTasks.map(t =>
+      visibleIds.has(t.id) ? { ...t, due_date: dateStr } : t
+    );
+    this.selectionTick.set(this.selectionTick() + 1);
+
+    this.messageService.add({
+      severity: 'success',
+      summary: 'Last Date Updated',
+      detail: `Set due date to ${dateStr} for ${visibleIds.size} task(s).`,
+      life: 2500
+    });
+  }
 
   filteredAvailableTasks = computed(() => {
     const list = this.availableTasks();
@@ -2561,6 +2788,9 @@ export class TaskSetsComponent implements OnInit {
   removeAllSelectedTasks(): void {
     this.targetTasks = [];
     this.mapTasksTab.set('selected');
+    this.unifiedViewFilter.set('all');
+    this.availableSearchText.set('');
+    this.availableHeaderFilter.set(null);
     this.bulkSelectedSubDeptId.set(null);
     this.bulkSelectedDueDate.set('');
     this.activeDueDaysPreset.set(null);
@@ -3290,6 +3520,9 @@ showDeptColumn = computed(() => {
     this.resetInternalFields();
     this.targetTasks = [];
     this.mapTasksTab.set('available');
+    this.unifiedViewFilter.set('all');
+    this.availableSearchText.set('');
+    this.availableHeaderFilter.set(null);
     this.sessionCreatedTasks.set([]);
     this.internalPreviousTasksLoaded.set(false);
     if (this.isBranchUser()) {
@@ -3363,6 +3596,9 @@ showDeptColumn = computed(() => {
     this.selectedBranches = [];
     this.targetTasks = [];
     this.mapTasksTab.set('selected');
+    this.unifiedViewFilter.set('all');
+    this.availableSearchText.set('');
+    this.availableHeaderFilter.set(null);
     this.bulkSelectedSubDeptId.set(null);
     this.bulkSelectedDueDate.set('');
     this.selectionTick.set(this.selectionTick() + 1);
