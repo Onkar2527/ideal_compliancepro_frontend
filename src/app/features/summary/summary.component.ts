@@ -77,7 +77,14 @@ export interface SummaryRow {
   evidence_count: number;
   has_evidence: boolean;
   details_loaded?: boolean;
+  sub_dept_id?: number | null;
+  sub_dept_name?: string | null;
+  assigned_user_id?: string | number | null;
+  assigned_user_name?: string | null;
+  creator_id?: string | number | null;
   creator_name?: string | null;
+  actor_user_ids?: string[];
+  actor_names?: string[];
 }
 
 @Component({
@@ -252,12 +259,18 @@ export class SummaryComponent implements OnInit {
 
       // Filter registered users: Only include users belonging to that branch and sub-branches
       allowedUsers = allUsers.filter((u: any) => {
-        if (currentUserId && Number(u.id) === Number(currentUserId)) return true;
+        const uId = u?.id ?? u?.user_id;
+        if (currentUserId && uId !== undefined && uId !== null && String(uId) === String(currentUserId)) {
+          return true;
+        }
 
-        const uBranchId = (u.branch_id !== null && u.branch_id !== undefined) ? Number(u.branch_id) : null;
-        if (uBranchId !== null && branchIds.has(uBranchId)) return true;
+        const rawUBranchId = u.branch_id ?? u.branchId;
+        const uBranchId = (rawUBranchId !== null && rawUBranchId !== undefined && rawUBranchId !== '')
+          ? Number(rawUBranchId)
+          : null;
+        if (uBranchId !== null && !Number.isNaN(uBranchId) && branchIds.has(uBranchId)) return true;
 
-        const uBranchName = (u.branch_name || '').trim().toLowerCase();
+        const uBranchName = (u.branch_name || u.branchName || '').trim().toLowerCase();
         if (uBranchName && uBranchName !== '—') {
           if (branchNames.has(uBranchName)) return true;
           for (const bName of branchNames) {
@@ -270,10 +283,17 @@ export class SummaryComponent implements OnInit {
         return false;
       });
 
+      if (allowedUsers.length === 0 && (currentUser?.id ?? currentUser?.user_id)) {
+        allowedUsers = [currentUser];
+      }
+
       // Filter rows to only this branch and sub-branches for discovering contributors
       relevantRows = rows.filter((r: SummaryRow) => {
         const rBranchId = (r.branch_id !== null && r.branch_id !== undefined) ? Number(r.branch_id) : null;
         if (rBranchId !== null && branchIds.has(rBranchId)) return true;
+
+        const rSubDeptId = (r.sub_dept_id !== null && r.sub_dept_id !== undefined) ? Number(r.sub_dept_id) : null;
+        if (rSubDeptId !== null && branchIds.has(rSubDeptId)) return true;
 
         const rBranchName = (r.branch_name || '').trim().toLowerCase();
         if (rBranchName && branchNames.has(rBranchName)) return true;
@@ -281,17 +301,33 @@ export class SummaryComponent implements OnInit {
         const rDeptName = (r.department_name || '').trim().toLowerCase();
         if (rDeptName && branchNames.has(rDeptName)) return true;
 
+        const rSubDeptName = (r.sub_dept_name || '').trim().toLowerCase();
+        if (rSubDeptName && branchNames.has(rSubDeptName)) return true;
+
         return false;
       });
     }
 
+    const branchNameById = new Map<number, string>();
+    allBranches.forEach((b: any) => {
+      if (b?.id !== undefined && b?.id !== null && b?.name) {
+        branchNameById.set(Number(b.id), String(b.name).trim());
+      }
+    });
+
     // 1. Registered system users from API
     allowedUsers.forEach((u: any) => {
-      const name = (u.full_name || u.username || '').trim();
-      if (!name) return;
-      const key = `user_${u.id}`;
-      const roleStr = u.role ? u.role.replace(/_/g, ' ') : '';
-      const branchStr = u.branch_name && u.branch_name !== '—' ? u.branch_name : '';
+      const uId = u?.id ?? u?.user_id;
+      const name = (u.full_name || u.fullName || u.name || u.username || '').trim();
+      if (!name || uId === undefined || uId === null) return;
+      const key = `user_${uId}`;
+      const roleStr = u.role ? String(u.role).replace(/_/g, ' ') : '';
+      const rawUBranchId = u.branch_id ?? u.branchId;
+      const resolvedBranchName = (rawUBranchId !== null && rawUBranchId !== undefined && rawUBranchId !== '')
+        ? branchNameById.get(Number(rawUBranchId))
+        : '';
+      const rawBranchStr = (u.branch_name || u.branchName || '').trim();
+      const branchStr = (rawBranchStr && rawBranchStr !== '—') ? rawBranchStr : (resolvedBranchName || '');
       let badge = '';
       if (branchStr && roleStr) {
         badge = ` (${branchStr} • ${roleStr})`;
@@ -465,6 +501,7 @@ export class SummaryComponent implements OnInit {
           (r.task_title && r.task_title.toLowerCase().includes(search)) ||
           (r.task_header && r.task_header.toLowerCase().includes(search)) ||
           (r.branch_name && r.branch_name.toLowerCase().includes(search)) ||
+          (r.sub_dept_name && r.sub_dept_name.toLowerCase().includes(search)) ||
           (r.department_name && r.department_name.toLowerCase().includes(search)) ||
           (r.cycle_label && r.cycle_label.toLowerCase().includes(search)) ||
           (r.maker_remarks && r.maker_remarks.toLowerCase().includes(search)) ||
@@ -487,53 +524,96 @@ export class SummaryComponent implements OnInit {
 
     if (selectedKey.startsWith('user_')) {
       const uId = selectedKey.replace('user_', '');
-      const user = this.rawUsers().find(u => String(u.id) === uId);
+      const currentUser: any = this.getCurrentUser();
+      const currentUserId = currentUser?.id ?? currentUser?.user_id;
+      let user = this.rawUsers().find(u => String(u?.id ?? u?.user_id) === uId);
+      if (!user && currentUserId !== undefined && currentUserId !== null && String(currentUserId) === uId) {
+        user = currentUser;
+      }
       if (!user) return true;
 
-      const userName = (user.username || '').toLowerCase().trim();
-      const userFullName = (user.full_name || '').toLowerCase().trim();
-      const userBranchId = user.branch_id ? Number(user.branch_id) : null;
-      const userBranchName = (user.branch_name || '').toLowerCase().trim();
-      const managedIds: number[] = Array.isArray(user.managed_branch_ids)
-        ? user.managed_branch_ids.map((id: any) => Number(id))
-        : [];
+      // Enrich user from currentUser session if rawUsers entry omits branch fields
+      const effectiveUser =
+        currentUserId !== undefined && currentUserId !== null && String(currentUserId) === uId
+          ? {
+              ...user,
+              branch_id: user.branch_id ?? user.branchId ?? currentUser?.branch_id ?? currentUser?.branchId,
+              branch_name:
+                user.branch_name && user.branch_name !== '—'
+                  ? user.branch_name
+                  : (user.branchName || currentUser?.branch_name || currentUser?.branchName),
+              managed_branch_ids:
+                user.managed_branch_ids ?? user.managedBranchIds ?? currentUser?.managed_branch_ids ?? currentUser?.managedBranchIds
+            }
+          : user;
 
-      // 1. Direct remark author match in history
+      const userName = (effectiveUser.username || '').toLowerCase().trim();
+      const userFullName = (effectiveUser.full_name || effectiveUser.fullName || effectiveUser.name || '').toLowerCase().trim();
+
+      // 1. Direct user ID match across task actors / assignment / creator
+      if (row.actor_user_ids?.includes(uId)) return true;
+      if (row.assigned_user_id !== null && row.assigned_user_id !== undefined && String(row.assigned_user_id) === uId) {
+        return true;
+      }
+      if (row.creator_id !== null && row.creator_id !== undefined && String(row.creator_id) === uId) {
+        return true;
+      }
+
+      // 2. Direct remark author match in history
       const hasRemark = (row.remarks_history || []).some(h => {
         const u = (h.username || '').toLowerCase().trim();
-        return (userName && u.includes(userName)) || (userFullName && u.includes(userFullName));
+        return !!u && ((!!userName && u.includes(userName)) || (!!userFullName && u.includes(userFullName)));
       });
       if (hasRemark) return true;
 
-      // 2. Evidence uploader match
+      // 3. Evidence uploader match
       const hasEvidence = (row.evidence_list || []).some(e => {
         const u = (e.uploader_name || '').toLowerCase().trim();
-        return (userName && u.includes(userName)) || (userFullName && u.includes(userFullName));
+        return !!u && ((!!userName && u.includes(userName)) || (!!userFullName && u.includes(userFullName)));
       });
       if (hasEvidence) return true;
 
-      // 3. Task set creator match
-      if (row.creator_name) {
-        const c = row.creator_name.toLowerCase().trim();
-        if ((userName && c.includes(userName)) || (userFullName && c.includes(userFullName))) {
-          return true;
-        }
-      }
-
-      // 4. Branch / Department affiliation
-      if (userBranchId && row.branch_id && Number(row.branch_id) === userBranchId) {
+      // 4. Task set creator / assigned user / actor name match
+      const candidateNames = [row.creator_name, row.assigned_user_name, ...(row.actor_names || [])]
+        .filter((n): n is string => typeof n === 'string' && n.trim().length > 0)
+        .map(n => n.toLowerCase().trim());
+      if (
+        candidateNames.some(
+          n => (!!userName && n.includes(userName)) || (!!userFullName && n.includes(userFullName))
+        )
+      ) {
         return true;
       }
-      if (userBranchName && userBranchName !== '—') {
-        const b = (row.branch_name || '').toLowerCase().trim();
-        const d = (row.department_name || '').toLowerCase().trim();
-        if (b.includes(userBranchName) || userBranchName.includes(b) || d.includes(userBranchName) || userBranchName.includes(d)) {
+
+      // 5. Branch / Sub-Department scope resolution (includes child sub-departments & managed branches)
+      const { scopeIds, scopeNames } = this.resolveUserBranchScope(effectiveUser);
+
+      const hasSubDeptTarget =
+        (row.sub_dept_id !== null && row.sub_dept_id !== undefined) ||
+        (typeof row.sub_dept_name === 'string' && row.sub_dept_name.trim().length > 0);
+
+      if (hasSubDeptTarget) {
+        if (row.sub_dept_id !== null && row.sub_dept_id !== undefined && scopeIds.has(Number(row.sub_dept_id))) {
           return true;
         }
+        const subName = (row.sub_dept_name || '').toLowerCase().trim();
+        if (subName && this.matchesBranchNameScope(subName, scopeNames)) {
+          return true;
+        }
+        // Task is delegated to a specific sub-department outside this user's scope
+        return false;
       }
 
-      // 5. Managed branch by CO/CCO
-      if (row.branch_id && managedIds.includes(Number(row.branch_id))) {
+      if (row.branch_id !== null && row.branch_id !== undefined && scopeIds.has(Number(row.branch_id))) {
+        return true;
+      }
+
+      const b = (row.branch_name || '').toLowerCase().trim();
+      const d = (row.department_name || '').toLowerCase().trim();
+      if (
+        (b && b !== 'all branches' && this.matchesBranchNameScope(b, scopeNames)) ||
+        (d && d !== 'all departments' && this.matchesBranchNameScope(d, scopeNames))
+      ) {
         return true;
       }
 
@@ -551,6 +631,201 @@ export class SummaryComponent implements OnInit {
     }
 
     return true;
+  }
+
+  private resolveUserBranchScope(user: any): { scopeIds: Set<number>; scopeNames: Set<string> } {
+    const allBranches = this.rawBranches().length > 0 ? this.rawBranches() : this.api.getCachedBranches();
+    const scopeIds = new Set<number>();
+    const scopeNames = new Set<string>();
+
+    const branchById = new Map<number, any>();
+    allBranches.forEach((b: any) => {
+      if (b?.id !== undefined && b?.id !== null) {
+        branchById.set(Number(b.id), b);
+      }
+    });
+
+    const addBranchAndChildren = (branchId: number) => {
+      if (Number.isNaN(branchId)) return;
+      scopeIds.add(branchId);
+      const bObj = branchById.get(branchId);
+      if (bObj?.name) {
+        scopeNames.add(String(bObj.name).trim().toLowerCase());
+      }
+      allBranches.forEach((b: any) => {
+        if (b?.parent_id !== null && b?.parent_id !== undefined && Number(b.parent_id) === branchId) {
+          scopeIds.add(Number(b.id));
+          if (b.name) scopeNames.add(String(b.name).trim().toLowerCase());
+        }
+      });
+    };
+
+    const rawBranchId = user?.branch_id ?? user?.branchId;
+    let userBranchId: number | null =
+      rawBranchId !== null && rawBranchId !== undefined && rawBranchId !== '' ? Number(rawBranchId) : null;
+    if (userBranchId !== null && Number.isNaN(userBranchId)) userBranchId = null;
+
+    const rawBranchName = (user?.branch_name || user?.branchName || '').trim();
+    const userBranchName = rawBranchName && rawBranchName !== '—' ? rawBranchName.toLowerCase() : '';
+
+    if (userBranchId === null && userBranchName) {
+      const matched = allBranches.find((b: any) => (b?.name || '').trim().toLowerCase() === userBranchName);
+      if (matched?.id !== undefined && matched?.id !== null) {
+        userBranchId = Number(matched.id);
+      }
+    }
+
+    if (userBranchId !== null) {
+      addBranchAndChildren(userBranchId);
+    }
+    if (userBranchName && userBranchName !== 'all branches') {
+      scopeNames.add(userBranchName);
+    }
+
+    const rawManaged = user?.managed_branch_ids ?? user?.managedBranchIds;
+    let managedList: any[] = [];
+    if (Array.isArray(rawManaged)) {
+      managedList = rawManaged;
+    } else if (typeof rawManaged === 'string' && rawManaged.trim()) {
+      try {
+        const parsed = JSON.parse(rawManaged);
+        managedList = Array.isArray(parsed) ? parsed : rawManaged.split(',');
+      } catch {
+        managedList = rawManaged.split(',');
+      }
+    }
+    managedList.forEach(id => {
+      const numId = Number(String(id).trim());
+      if (!Number.isNaN(numId) && numId > 0) {
+        addBranchAndChildren(numId);
+      }
+    });
+
+    return { scopeIds, scopeNames };
+  }
+
+  private matchesBranchNameScope(rowBranchName: string, scopeNames: Set<string>): boolean {
+    if (!rowBranchName || scopeNames.size === 0) return false;
+    if (scopeNames.has(rowBranchName)) return true;
+    const rowParts = rowBranchName
+      .split(/→|->/)
+      .map(p => p.trim())
+      .filter(Boolean);
+    for (const name of scopeNames) {
+      if (!name) continue;
+      if (rowParts.includes(name)) return true;
+      const scopeParts = name
+        .split(/→|->/)
+        .map(p => p.trim())
+        .filter(Boolean);
+      if (scopeParts.includes(rowBranchName)) return true;
+    }
+    return false;
+  }
+
+  private extractTaskUserMeta(
+    task: any,
+    asg?: any,
+    ts?: any,
+    evidenceItems?: any[]
+  ): {
+    sub_dept_id: number | null;
+    sub_dept_name: string | null;
+    assigned_user_id: string | number | null;
+    assigned_user_name: string | null;
+    creator_id: string | number | null;
+    creator_name: string | null;
+    actor_user_ids: string[];
+    actor_names: string[];
+  } {
+    const subDeptIdRaw = task?.sub_dept_id ?? null;
+    const subDeptIdNum = subDeptIdRaw !== null && subDeptIdRaw !== undefined && subDeptIdRaw !== '' ? Number(subDeptIdRaw) : null;
+    const subDeptId = subDeptIdNum !== null && !Number.isNaN(subDeptIdNum) ? subDeptIdNum : null;
+    let subDeptName = task?.sub_dept_name ? String(task.sub_dept_name).trim() : null;
+    if (!subDeptName && subDeptId !== null) {
+      const branches = this.rawBranches().length > 0 ? this.rawBranches() : this.api.getCachedBranches();
+      const matchedSub = branches.find((b: any) => Number(b?.id) === subDeptId);
+      if (matchedSub?.name) {
+        subDeptName = String(matchedSub.name).trim();
+      }
+    }
+
+    const assignedUserId =
+      task?.assigned_to ?? task?.assigned_to_id ?? task?.assigned_user_id ?? task?.user_id ?? null;
+    const assignedUserName =
+      task?.assigned_to_name ?? task?.assigned_user_name ?? null;
+
+    const creatorId =
+      task?.created_by ??
+      task?.created_by_id ??
+      asg?.created_by ??
+      asg?.created_by_id ??
+      asg?.created_by_user_id ??
+      ts?.created_by ??
+      ts?.created_by_id ??
+      null;
+
+    const creatorName =
+      task?.created_by_name ??
+      task?.created_by_username ??
+      ts?.created_by_name ??
+      ts?.created_by_username ??
+      asg?.created_by_name ??
+      asg?.created_by_username ??
+      asg?.creator_name ??
+      null;
+
+    const idSet = new Set<string>();
+    const pushId = (val: any) => {
+      if (val !== null && val !== undefined && String(val).trim() !== '') {
+        idSet.add(String(val).trim());
+      }
+    };
+
+    [
+      assignedUserId,
+      creatorId,
+      task?.completed_by,
+      task?.completed_by_id,
+      task?.updated_by,
+      task?.updated_by_id,
+      task?.reviewed_by,
+      task?.reviewed_by_id
+    ].forEach(pushId);
+
+    (evidenceItems || []).forEach(ev => {
+      pushId(ev?.uploader_id ?? ev?.uploaded_by ?? ev?.user_id);
+    });
+
+    const nameSet = new Set<string>();
+    const pushName = (val: any) => {
+      if (typeof val === 'string' && val.trim().length > 0) {
+        nameSet.add(val.trim());
+      }
+    };
+
+    [
+      assignedUserName,
+      creatorName,
+      task?.completed_by_name,
+      task?.completed_by_username,
+      task?.updated_by_name,
+      task?.updated_by_username,
+      task?.maker_name,
+      task?.reviewed_by_name,
+      task?.reviewer_name
+    ].forEach(pushName);
+
+    return {
+      sub_dept_id: subDeptId !== null && !Number.isNaN(subDeptId) ? subDeptId : null,
+      sub_dept_name: subDeptName,
+      assigned_user_id: assignedUserId,
+      assigned_user_name: assignedUserName,
+      creator_id: creatorId,
+      creator_name: creatorName,
+      actor_user_ids: Array.from(idSet),
+      actor_names: Array.from(nameSet)
+    };
   }
 
   // KPI Statistics
@@ -694,6 +969,7 @@ export class SummaryComponent implements OnInit {
       const asgTaskList: any[] = (Array.isArray(asg.tasks) && asg.tasks.length > 0) ? asg.tasks : (matchedTs?.tasks || []);
 
       if (asgTaskList.length === 0) {
+        const userMeta = this.extractTaskUserMeta(null, asg, matchedTs);
         rows.push({
           id: `asg_${asg.id}_${index}`,
           task_set_id: tsId || asg.id,
@@ -727,7 +1003,7 @@ export class SummaryComponent implements OnInit {
           evidence_count: 0,
           has_evidence: false,
           details_loaded: false,
-          creator_name: matchedTs?.created_by_name || asg.created_by_name || null
+          ...userMeta
         });
         return;
       }
@@ -754,7 +1030,7 @@ export class SummaryComponent implements OnInit {
         if (makerRemark) {
           remHistory.push({
             role: 'BRANCH/DEPARTMENT',
-            username: t.sub_dept_name || bName || 'Department User',
+            username: t.completed_by_name || t.updated_by_name || t.maker_name || t.sub_dept_name || bName || 'Department User',
             remark: makerRemark,
             created_at: t.completed_at || t.updated_at
           });
@@ -762,7 +1038,7 @@ export class SummaryComponent implements OnInit {
         if (reviewerRemark) {
           remHistory.push({
             role: 'CO REVIEWER',
-            username: 'CO Reviewer',
+            username: t.reviewed_by_name || t.reviewer_name || 'CO Reviewer',
             remark: reviewerRemark,
             created_at: t.reviewed_at
           });
@@ -784,6 +1060,8 @@ export class SummaryComponent implements OnInit {
           }
         });
 
+        const userMeta = this.extractTaskUserMeta(t, asg, matchedTs);
+
         rows.push({
           id: `${asg.id}_${taskId}_${tIdx}`,
           task_set_id: tsId,
@@ -799,7 +1077,7 @@ export class SummaryComponent implements OnInit {
           period_label: cycleInfo.periodRangeLabel,
           due_date: t.proposed_due_date || t.due_date || pTimeline,
           assignment_id: asg.id,
-          branch_id: asg.branch_id,
+          branch_id: t.branch_id ?? asg.branch_id,
           branch_name: bName,
           department_name: deptName,
           task_id: taskId,
@@ -817,7 +1095,7 @@ export class SummaryComponent implements OnInit {
           evidence_count: evList.length,
           has_evidence: evList.length > 0,
           details_loaded: false,
-          creator_name: matchedTs?.created_by_name || asg.created_by_name || null
+          ...userMeta
         });
       });
     });
@@ -861,6 +1139,8 @@ export class SummaryComponent implements OnInit {
           }
         });
 
+        const userMeta = this.extractTaskUserMeta(t, null, ts);
+
         rows.push({
           id: `ts_${tsId}_${taskId}_${idx}`,
           task_set_id: tsId,
@@ -894,7 +1174,7 @@ export class SummaryComponent implements OnInit {
           evidence_count: evList.length,
           has_evidence: evList.length > 0,
           details_loaded: true,
-          creator_name: ts.created_by_name || null
+          ...userMeta
         });
       });
     });
@@ -994,7 +1274,7 @@ export class SummaryComponent implements OnInit {
         if (makerRemark) {
           remHistory.push({
             role: 'BRANCH/DEPARTMENT',
-            username: t.sub_dept_name || baseRow.branch_name || 'Department User',
+            username: t.completed_by_name || t.updated_by_name || t.maker_name || t.sub_dept_name || baseRow.branch_name || 'Department User',
             remark: makerRemark,
             created_at: t.completed_at || t.updated_at
           });
@@ -1002,7 +1282,7 @@ export class SummaryComponent implements OnInit {
         if (reviewerRemark) {
           remHistory.push({
             role: 'CO REVIEWER',
-            username: 'CO Reviewer',
+            username: t.reviewed_by_name || t.reviewer_name || 'CO Reviewer',
             remark: reviewerRemark,
             created_at: t.reviewed_at
           });
@@ -1075,9 +1355,28 @@ export class SummaryComponent implements OnInit {
           }
         });
 
+        const matchedTaskEvidence = [
+          ...(t.evidence_history || []),
+          ...(evidence || []).filter((ev: any) => ev.assignment_task_id === asgTaskId || ev.task_id === taskId)
+        ];
+        const userMeta = this.extractTaskUserMeta(t, null, null, matchedTaskEvidence);
+        const assignmentActorIds = [baseRow.creator_id]
+          .filter((id): id is string | number => id !== null && id !== undefined && String(id).trim() !== '')
+          .map(id => String(id).trim());
+        const mergedActorIds = Array.from(
+          new Set([...assignmentActorIds, ...userMeta.actor_user_ids])
+        );
+        const mergedActorNames = Array.from(
+          new Set([
+            ...(baseRow.creator_name ? [baseRow.creator_name] : []),
+            ...userMeta.actor_names
+          ])
+        );
+
         return {
           ...baseRow,
           id: `asg_${asgId}_${asgTaskId || taskId}_${tIdx}`,
+          branch_id: t.branch_id ?? baseRow.branch_id,
           task_id: taskId,
           assignment_task_id: asgTaskId,
           task_title: taskTitle,
@@ -1094,7 +1393,14 @@ export class SummaryComponent implements OnInit {
           evidence_count: evList.length,
           has_evidence: evList.length > 0,
           details_loaded: true,
-          creator_name: t.created_by_name || t.created_by_username || baseRow.creator_name || null
+          sub_dept_id: userMeta.sub_dept_id,
+          sub_dept_name: userMeta.sub_dept_name,
+          assigned_user_id: userMeta.assigned_user_id,
+          assigned_user_name: userMeta.assigned_user_name,
+          creator_id: userMeta.creator_id ?? baseRow.creator_id ?? null,
+          creator_name: userMeta.creator_name ?? baseRow.creator_name ?? null,
+          actor_user_ids: mergedActorIds,
+          actor_names: mergedActorNames
         };
       });
 
@@ -1250,7 +1556,7 @@ export class SummaryComponent implements OnInit {
       frequency: r.frequency,
       cycle_label: r.cycle_label,
       due_date: r.due_date ? new Date(r.due_date).toLocaleDateString('en-GB') : '—',
-      branch_name: r.branch_name,
+      branch_name: r.sub_dept_name ? `${r.branch_name} (${r.sub_dept_name})` : r.branch_name,
       task_title: r.task_title,
       header: r.task_header || 'General',
       compliance_status: r.compliance_status,
@@ -1304,7 +1610,7 @@ export class SummaryComponent implements OnInit {
       frequency: r.frequency,
       cycle_label: r.cycle_label,
       task_title: r.task_title,
-      branch_name: r.branch_name,
+      branch_name: r.sub_dept_name ? `${r.branch_name} (${r.sub_dept_name})` : r.branch_name,
       compliance_status: r.compliance_status,
       maker_remarks: r.maker_remarks || '—',
       reviewer_remarks: r.reviewer_remarks || '—',
@@ -1354,7 +1660,7 @@ export class SummaryComponent implements OnInit {
       frequency: r.frequency,
       cycle_label: r.cycle_label,
       task_title: r.task_title,
-      branch_name: r.branch_name,
+      branch_name: r.sub_dept_name ? `${r.branch_name} (${r.sub_dept_name})` : r.branch_name,
       compliance_status: r.compliance_status,
       comments: [r.maker_remarks ? `Dept: ${r.maker_remarks}` : '', r.reviewer_remarks ? `Reviewer: ${r.reviewer_remarks}` : ''].filter(Boolean).join(' | ') || '—',
       evidence: (r.evidence_list || []).map(e => e.file_name).join(', ') || 'None'

@@ -141,13 +141,13 @@ export class AppMenu implements OnInit {
           queryParams: { view: 'my_assignments' },
           routerLinkActiveOptions: { paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' }
         });
-        complianceItems.push({
-          label: 'Department Tasks',
-          icon: 'pi pi-fw pi-sitemap',
-          routerLink: ['/assignments'],
-          queryParams: { view: 'dept_tasks' },
-          routerLinkActiveOptions: { paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' }
-        });
+        // complianceItems.push({
+        //   label: 'Department Tasks',
+        //   icon: 'pi pi-fw pi-sitemap',
+        //   routerLink: ['/assignments'],
+        //   queryParams: { view: 'dept_tasks' },
+        //   routerLinkActiveOptions: { paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' }
+        // });
       }
     }
 

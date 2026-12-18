@@ -193,6 +193,46 @@ import { ConfirmationService } from 'primeng/api';
       </div>
     </div>
 
+    <!-- Filter by Assignee / Sub-Department Bar -->
+    <div *ngIf="showAssigneeFilterBar()"
+         style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.7rem 1.25rem; background: var(--surface-card, #ffffff); border: 1px solid var(--surface-border, #e2e8f0); border-radius: 10px; margin-top: 0.5rem; margin-bottom: 1rem; box-shadow: 0 1px 2px rgba(15,41,66,0.03);">
+      <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+        <span style="width: 1.9rem; height: 1.9rem; border-radius: 6px; background: rgba(59, 130, 246, 0.1); color: #2563eb; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem;">
+          <i class="pi pi-filter"></i>
+        </span>
+        <span style="font-size: 0.85rem; font-weight: 700; color: var(--text-color, #0f2942);">Filter by Assignee / Sub-Department</span>
+        <span style="font-size: 0.72rem; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; padding: 0.15rem 0.55rem; border-radius: 9999px;">
+          Showing {{ filteredVisibleTasks().length }} of {{ visibleTasks().length }} Tasks
+        </span>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+        <p-select
+          [options]="assigneeFilterOptions()"
+          [ngModel]="selectedAssigneeFilter()"
+          (ngModelChange)="onAssigneeFilterChange($event)"
+          optionLabel="label"
+          optionValue="value"
+          [filter]="true"
+          filterPlaceholder="Search sub-department..."
+          placeholder="All Tasks"
+          styleClass="h-2rem text-xs font-semibold"
+          [style]="{'min-width': '250px'}"
+          appendTo="body">
+        </p-select>
+
+        <p-button
+          *ngIf="selectedAssigneeFilter() !== 'ALL'"
+          label="Clear"
+          icon="pi pi-times"
+          severity="secondary"
+          [outlined]="true"
+          size="small"
+          (click)="resetAssigneeFilter()">
+        </p-button>
+      </div>
+    </div>
+
     <!-- Task Headers Groups -->
     <ng-container *ngFor="let group of taskGroups()">
       <div class="task-group-container mb-4" style="margin-bottom: 1.25rem;">
@@ -1209,8 +1249,22 @@ import { ConfirmationService } from 'primeng/api';
 
     <div *ngIf="taskGroups().length === 0" class="glass-panel text-center py-8 text-gray-500 bg-white rounded-xl border border-gray-100" style="padding: 2.5rem; text-align: center; border-radius: 12px; background: #ffffff; border: 1px dashed #cbd5e1; margin-top: 1rem;">
       <i class="pi pi-inbox text-4xl mb-3 text-gray-400" style="font-size: 2.5rem; color: #94a3b8; display: block; margin-bottom: 0.75rem;"></i>
-      <h3 style="margin: 0 0 0.5rem 0; font-size: 1.1rem; color: #334155;">{{ isSubDepartmentUser() ? 'No Tasks Assigned to Your Sub-Department' : 'No compliance tasks found for this assignment.' }}</h3>
-      <p *ngIf="isSubDepartmentUser()" style="margin: 0; font-size: 0.875rem; color: #64748b;">There are currently no tasks delegated to your sub-department under this checklist.</p>
+      <h3 style="margin: 0 0 0.5rem 0; font-size: 1.1rem; color: #334155;">
+        {{ selectedAssigneeFilter() !== 'ALL' ? 'No Tasks Match Selected Filter' : (isSubDepartmentUser() ? 'No Tasks Assigned to Your Sub-Department' : 'No compliance tasks found for this assignment.') }}
+      </h3>
+      <p *ngIf="selectedAssigneeFilter() !== 'ALL'" style="margin: 0 0 1rem 0; font-size: 0.875rem; color: #64748b;">
+        There are no tasks matching the selected assignee or sub-department filter.
+      </p>
+      <p *ngIf="selectedAssigneeFilter() === 'ALL' && isSubDepartmentUser()" style="margin: 0; font-size: 0.875rem; color: #64748b;">There are currently no tasks delegated to your sub-department under this checklist.</p>
+      <p-button
+        *ngIf="selectedAssigneeFilter() !== 'ALL'"
+        label="Show All Tasks"
+        icon="pi pi-filter-slash"
+        severity="secondary"
+        [outlined]="true"
+        size="small"
+        (click)="resetAssigneeFilter()">
+      </p-button>
     </div>
 
     <!-- Remark Chain & Evidence History Dialog Overlay -->
@@ -2359,6 +2413,7 @@ export class AssignmentDetailsComponent implements OnInit {
   availableSubDepts = signal<{ label: string, value: number | null }[]>([]);
   bulkSelectedSubDeptId: number | null = null;
   bulkAssigning: boolean = false;
+  selectedAssigneeFilter = signal<string>('ALL');
 
   allBranches = signal<any[]>([]);
   subDeptSubmittedSignal = signal<boolean>(false);
@@ -2444,6 +2499,90 @@ export class AssignmentDetailsComponent implements OnInit {
       return false;
     });
   });
+
+  showAssigneeFilterBar = computed(() => {
+    if (this.isSubDepartmentUser()) return false;
+    const hasSubDepts = this.availableSubDepts().length > 1;
+    const hasDelegatedTasks = this.tasks().some(t => !!(t.sub_dept_id || t.sub_dept_name));
+    return hasSubDepts || hasDelegatedTasks;
+  });
+
+  assigneeFilterOptions = computed(() => {
+    const opts: { label: string; value: string }[] = [
+      { label: 'All Tasks', value: 'ALL' },
+      { label: 'Assigned Only (All Sub-Departments)', value: 'ASSIGNED' },
+      { label: 'Unassigned / Direct (Self-Compliance)', value: 'DIRECT' }
+    ];
+
+    const seenIds = new Set<string>();
+    const seenNames = new Set<string>();
+
+    this.availableSubDepts().forEach(sd => {
+      if (sd.value !== null && sd.value !== undefined) {
+        const idKey = String(sd.value);
+        seenIds.add(idKey);
+        if (sd.label) seenNames.add(sd.label.trim().toLowerCase());
+        opts.push({ label: sd.label, value: `SUBDEPT_${idKey}` });
+      }
+    });
+
+    this.visibleTasks().forEach(t => {
+      if (t.sub_dept_id !== null && t.sub_dept_id !== undefined) {
+        const idKey = String(t.sub_dept_id);
+        if (!seenIds.has(idKey)) {
+          seenIds.add(idKey);
+          const label = t.sub_dept_name || `Sub-Department #${idKey}`;
+          seenNames.add(label.trim().toLowerCase());
+          opts.push({ label, value: `SUBDEPT_${idKey}` });
+        }
+      } else if (t.sub_dept_name) {
+        const nameKey = String(t.sub_dept_name).trim().toLowerCase();
+        if (nameKey && !seenNames.has(nameKey)) {
+          seenNames.add(nameKey);
+          opts.push({ label: String(t.sub_dept_name).trim(), value: `SUBDEPT_NAME_${nameKey}` });
+        }
+      }
+    });
+
+    return opts;
+  });
+
+  filteredVisibleTasks = computed(() => {
+    const all = this.visibleTasks();
+    const filterVal = this.selectedAssigneeFilter();
+    if (!filterVal || filterVal === 'ALL') return all;
+
+    if (filterVal === 'ASSIGNED') {
+      return all.filter(t => !!(t.sub_dept_id || t.sub_dept_name));
+    }
+    if (filterVal === 'DIRECT') {
+      return all.filter(t => !t.sub_dept_id && !t.sub_dept_name);
+    }
+    if (filterVal.startsWith('SUBDEPT_NAME_')) {
+      const targetName = filterVal.replace('SUBDEPT_NAME_', '');
+      return all.filter(t => (t.sub_dept_name || '').trim().toLowerCase() === targetName);
+    }
+    if (filterVal.startsWith('SUBDEPT_')) {
+      const targetId = filterVal.replace('SUBDEPT_', '');
+      const selectedOpt = this.assigneeFilterOptions().find(o => o.value === filterVal);
+      const targetLabel = (selectedOpt?.label || '').trim().toLowerCase();
+      return all.filter(t =>
+        (t.sub_dept_id !== null && t.sub_dept_id !== undefined && String(t.sub_dept_id) === targetId) ||
+        (!!targetLabel && (t.sub_dept_name || '').trim().toLowerCase() === targetLabel)
+      );
+    }
+    return all;
+  });
+
+  onAssigneeFilterChange(val: string) {
+    this.selectedAssigneeFilter.set(val || 'ALL');
+    this.groupTasks();
+  }
+
+  resetAssigneeFilter() {
+    this.selectedAssigneeFilter.set('ALL');
+    this.groupTasks();
+  }
 
   rejectingTaskId = signal<number | null>(null);
   headRejectionRemark = signal<string>('');
@@ -3433,7 +3572,7 @@ export class AssignmentDetailsComponent implements OnInit {
 
   groupTasks() {
     const groupsMap = new Map<string, any[]>();
-    const tasksToGroup = this.visibleTasks();
+    const tasksToGroup = this.filteredVisibleTasks();
 
     tasksToGroup.forEach(task => {
       const headerName = task.header_name || 'Uncategorized';

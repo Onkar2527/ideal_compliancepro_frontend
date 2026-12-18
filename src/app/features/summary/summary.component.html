@@ -316,6 +316,10 @@
                   <i class="pi pi-building text-xs mr-1"></i>
                   {{ row.branch_name }}
                 </span>
+                <span *ngIf="row.sub_dept_name" class="subdept-pill" [title]="'Sub-Department: ' + row.sub_dept_name">
+                  <i class="pi pi-sitemap text-xs mr-1"></i>
+                  {{ row.sub_dept_name }}
+                </span>
                 <span *ngIf="row.circular_reference_no" class="circular-pill" [title]="row.circular_title || 'Circular Ref'">
                   <i class="pi pi-file-pdf text-xs mr-1"></i>
                   {{ row.circular_reference_no }}
