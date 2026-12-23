@@ -34,6 +34,7 @@ export interface AuthResponse {
 
 const TOKEN_KEY = 'token';
 const USER_KEY = 'user';
+export const NEW_CIRCULAR_POPUP_KEY = 'show_new_circular_popup';
 
 /** Returns the auth JWT stored for the current browser tab only. */
 export function getSessionToken(): string | null {
@@ -68,6 +69,7 @@ export function clearSessionAuth(): void {
   if (typeof sessionStorage === 'undefined') return;
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(USER_KEY);
+  sessionStorage.removeItem(NEW_CIRCULAR_POPUP_KEY);
 }
 
 @Injectable({
@@ -172,6 +174,7 @@ export class AuthService {
         if (res && !res.requires2fa) {
           const user = this.normalizeUser(res.user);
           setSessionAuth(res.access_token, user);
+          sessionStorage.setItem(NEW_CIRCULAR_POPUP_KEY, '1');
           this.isLoggedIn.set(true);
           this.currentUser.set(user);
         }
@@ -184,6 +187,7 @@ export class AuthService {
       tap(res => {
         const user = this.normalizeUser(res.user);
         setSessionAuth(res.access_token, user);
+        sessionStorage.setItem(NEW_CIRCULAR_POPUP_KEY, '1');
         this.isLoggedIn.set(true);
         this.currentUser.set(user);
       })
@@ -195,6 +199,7 @@ export class AuthService {
       tap(res => {
         const user = this.normalizeUser(res.user);
         setSessionAuth(res.access_token, user);
+        sessionStorage.setItem(NEW_CIRCULAR_POPUP_KEY, '1');
         this.isLoggedIn.set(true);
         this.currentUser.set(user);
       })

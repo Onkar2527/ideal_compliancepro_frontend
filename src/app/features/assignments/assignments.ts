@@ -30,15 +30,95 @@ import { SelectModule } from 'primeng/select';
     SelectModule
   ],
   template: `
-    <div class="card">
-      <div class="flex align-items-center justify-content-between mb-4">
-        <h5 class="m-0 text-xl font-semibold">{{ pageTitle() }}</h5>
+    <div class="card asg-card">
+      <div class="asg-header">
+        <div class="asg-title-group">
+          <div class="asg-icon">
+            <i class="pi pi-book"></i>
+          </div>
+          <div>
+            <h5 class="asg-title">{{ pageTitle() }}</h5>
+            <p class="asg-subtitle">
+              Track each task set's active compliance cycle, validity period, progress, and due schedule
+            </p>
+          </div>
+        </div>
       </div>
+
+      <!-- Interactive Status Summary Strip -->
+      <div class="asg-kpi-strip" *ngIf="activeTab() === 'ASSIGNMENTS'">
+        <button
+          type="button"
+          class="asg-kpi-card asg-kpi-total"
+          [class.is-active]="!selectedStatusFilter()"
+          (click)="toggleStatusCard(null)"
+        >
+          <div>
+            <span class="asg-kpi-label">Total Records</span>
+            <span class="asg-kpi-value">{{ totalRecords() }}</span>
+          </div>
+          <span class="asg-kpi-icon icon-total"><i class="pi pi-layers"></i></span>
+        </button>
+
+        <button
+          type="button"
+          class="asg-kpi-card asg-kpi-overdue"
+          [class.is-active]="selectedStatusFilter() === 'OVERDUE'"
+          (click)="toggleStatusCard('OVERDUE')"
+        >
+          <div>
+            <span class="asg-kpi-label">Overdue (Page)</span>
+            <span class="asg-kpi-value">{{ overdueCount() }}</span>
+          </div>
+          <span class="asg-kpi-icon icon-overdue"><i class="pi pi-exclamation-circle"></i></span>
+        </button>
+
+        <button
+          type="button"
+          class="asg-kpi-card asg-kpi-progress"
+          [class.is-active]="selectedStatusFilter() === 'In_Progress'"
+          (click)="toggleStatusCard('In_Progress')"
+        >
+          <div>
+            <span class="asg-kpi-label">In Progress (Page)</span>
+            <span class="asg-kpi-value">{{ inProgressCount() }}</span>
+          </div>
+          <span class="asg-kpi-icon icon-progress"><i class="pi pi-spinner"></i></span>
+        </button>
+
+        <button
+          type="button"
+          class="asg-kpi-card asg-kpi-review"
+          [class.is-active]="selectedStatusFilter() === 'REVIEW_PENDING'"
+          (click)="toggleStatusCard('REVIEW_PENDING')"
+        >
+          <div>
+            <span class="asg-kpi-label">In Review (Page)</span>
+            <span class="asg-kpi-value">{{ reviewPendingCount() }}</span>
+          </div>
+          <span class="asg-kpi-icon icon-review"><i class="pi pi-clock"></i></span>
+        </button>
+
+        <button
+          type="button"
+          class="asg-kpi-card asg-kpi-completed"
+          [class.is-active]="selectedStatusFilter() === 'COMPLETED'"
+          (click)="toggleStatusCard('COMPLETED')"
+        >
+          <div>
+            <span class="asg-kpi-label">Completed (Page)</span>
+            <span class="asg-kpi-value">{{ completedCount() }}</span>
+          </div>
+          <span class="asg-kpi-icon icon-completed"><i class="pi pi-check"></i></span>
+        </button>
+      </div>
+
         <!-- ASSIGNMENTS TAB -->
         <div *ngIf="activeTab() === 'ASSIGNMENTS'">
           <app-table
               [data]="assignments()"
               [columns]="assignmentColumns"
+              [globalFilterFields]="['task_set_name', 'branch_name', 'frequency_label', 'status', 'due_schedule_text', 'created_by_display']"
               [actions]="assignmentActions"
               [loading]="loading()"
               [showAddButton]="false"
@@ -179,7 +259,313 @@ import { SelectModule } from 'primeng/select';
       </ng-template>
     </p-dialog>
 
-  `
+  `,
+  styles: [`
+    .asg-card {
+      padding: 1.25rem;
+    }
+
+    .asg-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+
+    .asg-title-group {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .asg-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #eff6ff;
+      color: #2563eb;
+      border: 1px solid #bfdbfe;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+
+    .asg-title {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-color, #0f172a);
+    }
+
+    .asg-subtitle {
+      margin: 0.15rem 0 0;
+      font-size: 0.82rem;
+      color: var(--text-color-secondary, #64748b);
+    }
+
+    .asg-kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1.15rem;
+    }
+
+    .asg-kpi-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.8rem 0.95rem;
+      border-radius: 10px;
+      border: 1px solid var(--surface-border, #e2e8f0);
+      border-left: 4px solid #cbd5e1;
+      background: var(--surface-card, #ffffff);
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .asg-kpi-card:hover {
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+      background: var(--surface-hover, #f8fafc);
+    }
+
+    .asg-kpi-card > div {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .asg-kpi-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-color-secondary, #64748b);
+    }
+
+    .asg-kpi-value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--text-color, #0f172a);
+    }
+
+    .asg-kpi-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    .icon-total { background: #eff6ff; color: #2563eb; }
+    .icon-overdue { background: #fef2f2; color: #dc2626; }
+    .icon-progress { background: #f0f9ff; color: #0284c7; }
+    .icon-review { background: #fff7ed; color: #ea580c; }
+    .icon-completed { background: #f0fdf4; color: #16a34a; }
+
+    .asg-kpi-total.is-active { background: #eff6ff; border-color: #bfdbfe; border-left-color: #2563eb; }
+    .asg-kpi-overdue.is-active { background: #fef2f2; border-color: #fecaca; border-left-color: #dc2626; }
+    .asg-kpi-progress.is-active { background: #f0f9ff; border-color: #bae6fd; border-left-color: #0284c7; }
+    .asg-kpi-review.is-active { background: #fff7ed; border-color: #fed7aa; border-left-color: #ea580c; }
+    .asg-kpi-completed.is-active { background: #f0fdf4; border-color: #bbf7d0; border-left-color: #16a34a; }
+
+    .asg-kpi-card.is-active .asg-kpi-label { color: #475569; }
+    .asg-kpi-card.is-active .asg-kpi-value { color: #0f172a; }
+
+    :host ::ng-deep .asg-taskset-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      min-width: 180px;
+      padding: 1px 0;
+    }
+
+    :host ::ng-deep .asg-taskset-title {
+      font-weight: 600;
+      font-size: 0.84rem;
+      line-height: 1.3;
+      color: var(--text-color, #0f172a);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    :host ::ng-deep .asg-taskset-meta {
+      font-size: 0.72rem;
+      color: var(--text-color-secondary, #64748b);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    :host ::ng-deep .asg-branch-text {
+      font-weight: 600;
+      font-size: 0.79rem;
+      line-height: 1.25;
+      color: var(--text-color, #1e293b);
+    }
+
+    :host ::ng-deep .asg-freq-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.14rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      white-space: nowrap;
+      border: 1px solid transparent;
+      flex-shrink: 0;
+    }
+
+    :host ::ng-deep .asg-freq-daily { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    :host ::ng-deep .asg-freq-weekly { background: #f0fdfa; color: #0f766e; border-color: #99f6e4; }
+    :host ::ng-deep .asg-freq-fortnight { background: #faf5ff; color: #7e22ce; border-color: #e9d5ff; }
+    :host ::ng-deep .asg-freq-monthly { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
+    :host ::ng-deep .asg-freq-quarterly { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+    :host ::ng-deep .asg-freq-semi { background: #fdf2f8; color: #be185d; border-color: #fbcfe8; }
+    :host ::ng-deep .asg-freq-yearly { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
+    :host ::ng-deep .asg-freq-once { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+
+    :host ::ng-deep .asg-cycle-box {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      padding: 0.35rem 0.5rem;
+      border-radius: 7px;
+      background: var(--surface-ground, #f8fafc);
+      border: 1px solid var(--surface-border, #e2e8f0);
+      min-width: 170px;
+    }
+
+    :host ::ng-deep .asg-cycle-top {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    :host ::ng-deep .asg-cycle-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text-color, #0f172a);
+      white-space: nowrap;
+    }
+
+    :host ::ng-deep .asg-cycle-main i {
+      color: #2563eb;
+      font-size: 0.7rem;
+    }
+
+    :host ::ng-deep .asg-cycle-period {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: 0.68rem;
+      color: var(--text-color-secondary, #64748b);
+      white-space: nowrap;
+    }
+
+    :host ::ng-deep .asg-cycle-track {
+      height: 3px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+
+    :host ::ng-deep .asg-cycle-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3b82f6, #1d4ed8);
+    }
+
+    :host ::ng-deep .asg-progress-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.2rem;
+      min-width: 72px;
+    }
+
+    :host ::ng-deep .asg-progress-text {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text-color, #0f172a);
+      white-space: nowrap;
+    }
+
+    :host ::ng-deep .asg-progress-track {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+
+    :host ::ng-deep .asg-progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #2563eb;
+    }
+
+    :host ::ng-deep .asg-progress-fill.is-done {
+      background: #16a34a;
+    }
+
+    :host ::ng-deep .asg-progress-fill.is-empty {
+      background: #cbd5e1;
+    }
+
+    :host ::ng-deep .asg-due-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-color, #0f172a);
+      white-space: nowrap;
+    }
+
+    :host ::ng-deep .asg-due-cell.is-overdue {
+      color: #dc2626;
+    }
+
+    :host ::ng-deep .asg-due-time {
+      font-size: 0.68rem;
+      font-weight: 500;
+      color: var(--text-color-secondary, #64748b);
+    }
+
+    :host ::ng-deep .p-datatable-tbody > tr > td {
+      padding: 0.55rem 0.6rem !important;
+      vertical-align: middle;
+    }
+
+    :host ::ng-deep .p-datatable-thead > tr > th {
+      padding: 0.6rem 0.6rem !important;
+      font-size: 0.72rem;
+    }
+
+    @media (max-width: 1100px) {
+      .asg-kpi-strip {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .asg-kpi-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  `]
 })
 export class AssignmentsComponent implements OnInit {
   activeTab = signal<'ASSIGNMENTS' | 'TASK_SETS'>('ASSIGNMENTS');
@@ -202,6 +588,16 @@ export class AssignmentsComponent implements OnInit {
 
   // Status filter
   selectedStatusFilter = signal<string | null>(null);
+
+  // KPI counts for current page view
+  overdueCount = computed(() => this.assignments().filter((a: any) => a.status?.toUpperCase() === 'OVERDUE').length);
+  inProgressCount = computed(() => this.assignments().filter((a: any) => a.status?.toUpperCase() === 'IN_PROGRESS').length);
+  reviewPendingCount = computed(() =>
+    this.assignments().filter((a: any) =>
+      ['REVIEW_PENDING', 'TIMELINE_REVIEW', 'ESCALATED_TO_CCO'].includes(a.status?.toUpperCase())
+    ).length
+  );
+  completedCount = computed(() => this.assignments().filter((a: any) => a.status?.toUpperCase() === 'COMPLETED').length);
   statusFilterOptions = [
     { label: 'Pending Timeline', value: 'Pending_Timeline' },
     { label: 'Timeline Review', value: 'Timeline_Review' },
@@ -352,13 +748,12 @@ export class AssignmentsComponent implements OnInit {
   }
 
   assignmentColumns: TableColumn[] = [
-    { field: 'task_set_display', header: 'Task Set', type: 'html', width: '22%', sortField: 'task_set_name' },
-    { field: 'created_by_display', header: 'Created By', type: 'text', width: '13%' },
-    { field: 'frequency_display', header: 'Frequency', type: 'html', width: '23%', sortField: 'frequency' },
+    { field: 'task_set_display', header: 'Task Set', type: 'html', width: '30%', sortField: 'task_set_name' },
     { field: 'branch_display', header: 'Dept / Branch', type: 'html', width: '14%' },
-    { field: 'progress_text', header: 'Progress', type: 'text', width: '8%', align: 'center' },
-    { field: 'due_schedule_text', header: 'Due Schedule', type: 'text', width: '11%' },
-    { field: 'status', header: 'Status', type: 'badge', width: '9%' }
+    { field: 'cycle_display', header: 'Frequency & Cycle', type: 'html', width: '24%', sortField: 'frequency' },
+    { field: 'progress_display', header: 'Progress', type: 'html', width: '11%', align: 'center' },
+    { field: 'due_display', header: 'Due Schedule', type: 'html', width: '11%' },
+    { field: 'status', header: 'Status', type: 'badge', width: '10%' }
   ];
 
   taskSetColumns: TableColumn[] = [
@@ -1156,10 +1551,11 @@ export class AssignmentsComponent implements OnInit {
       const { cycleLabel, periodRangeLabel } = this.formatCompliancePeriodInfo(row, ts);
 
       let taskSetDisplay = `
-        <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 2px 0;">
-          <span style="font-weight: 600; color: var(--text-color, #0f172a); line-height: 1.35; font-size: 0.88rem;">${baseName}</span>
+        <div class="asg-taskset-cell">
+          <span class="asg-taskset-title" title="${baseName}">${baseName}</span>
+          <span class="asg-taskset-meta">By: ${createdByDisplay}</span>
           ${hasSubDeptSubmission ? `
-            <span class="subdept-pulse-badge mt-1" title="Sub-department compliance has been submitted and is awaiting your review">
+            <span class="subdept-pulse-badge" title="Sub-department compliance has been submitted and is awaiting your review">
               <span class="pulse-dot"></span>
               <span>${submittedSubDeptTasks.length === 1 ? 'Sub-Dept Submitted' : `${submittedSubDeptTasks.length} Sub-Depts Submitted`}</span>
             </span>
@@ -1168,37 +1564,78 @@ export class AssignmentsComponent implements OnInit {
       `;
 
       const freqName = this.frequencyLabelMap[String(row.frequency)?.trim()] ?? row.frequency ?? '—';
-      let frequencyDisplay = `
-        <div style="display: flex; flex-direction: column; gap: 3px; align-items: flex-start; padding: 2px 0;">
-          <span style="font-weight: 700; color: var(--text-color, #0f172a); font-size: 0.82rem;">${freqName}</span>
-          <span class="compliance-cycle-badge" title="Specific compliance cycle/period for this assignment">
-            <i class="pi pi-calendar-clock"></i> ${cycleLabel}
-          </span>
-          ${periodRangeLabel ? `<span class="compliance-period-subtle" title="Overall task set active validity period">${periodRangeLabel}</span>` : ''}
+      const freqClass = this.getFrequencyClass(freqName);
+      const frequencyBadge = `<span class="asg-freq-pill ${freqClass}">${freqName}</span>`;
+
+      let cycleProgressHtml = '';
+      const dayMatch = cycleLabel?.match(/Day\s+(\d+)\s+of\s+(\d+)/i);
+      if (dayMatch) {
+        const currentDay = Number(dayMatch[1]);
+        const totalDays = Number(dayMatch[2]);
+        const cyclePct = totalDays > 0 ? Math.min(100, Math.max(0, Math.round((currentDay / totalDays) * 100))) : 0;
+        cycleProgressHtml = `
+          <div class="asg-cycle-track" title="${cyclePct}% through task set period">
+            <div class="asg-cycle-fill" style="width: ${cyclePct}%;"></div>
+          </div>
+        `;
+      }
+
+      const cleanPeriod = periodRangeLabel ? periodRangeLabel.replace('Period: ', '') : '';
+      const cycleDisplay = `
+        <div class="asg-cycle-box">
+          <div class="asg-cycle-top">
+            ${frequencyBadge}
+            <span class="asg-cycle-main">
+              <i class="pi pi-calendar-clock"></i>
+              <span>${cycleLabel || '—'}</span>
+            </span>
+          </div>
+          ${cycleProgressHtml}
+          ${cleanPeriod ? `<span class="asg-cycle-period"><i class="pi pi-arrows-h" style="font-size: 0.62rem;"></i> ${cleanPeriod}</span>` : ''}
         </div>
       `;
 
-      let branchDisplay = `<span style="white-space: nowrap; font-weight: 600; font-size: 0.82rem; color: var(--text-color, #1e293b);">${row.branch_name || '—'}</span>`;
+      const isOverdue = String(rowStatus || '').toUpperCase() === 'OVERDUE';
+      const dueDisplay = `
+        <div class="asg-due-cell ${isOverdue ? 'is-overdue' : ''}">
+          <span>${dateStr || 'N/A'}</span>
+          ${row.due_time ? `<span class="asg-due-time"><i class="pi pi-clock" style="font-size: 0.65rem;"></i> ${row.due_time}</span>` : ''}
+        </div>
+      `;
+
+      let branchDisplay = `<span class="asg-branch-text">${row.branch_name || '—'}</span>`;
       if (hasSubDeptTasks) {
         const subDeptNames = row.sub_dept_stats.subDeptNames || [];
         const subDeptNameStr = subDeptNames.length > 0 ? subDeptNames.join(', ') : 'Sub-Department';
         branchDisplay = `
-          <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-start;">
-            <span style="white-space: nowrap; font-weight: 600; font-size: 0.82rem; color: var(--text-color, #1e293b);">${row.branch_name || '—'}</span>
+          <div style="display: flex; flex-direction: column; gap: 3px; align-items: flex-start;">
+            <span class="asg-branch-text">${row.branch_name || '—'}</span>
             <span class="sub-dept-chip" title="Delegated to Sub-Department: ${subDeptNameStr}">
-              <i class="pi pi-users" style="font-size: 0.7rem;"></i> ${subDeptNameStr}
+              <i class="pi pi-users" style="font-size: 0.68rem;"></i> ${subDeptNameStr}
             </span>
           </div>
         `;
       }
 
       let progressText = total > 0 ? `${completed} / ${total} (${pct}%)` : '—';
+      let effectivePct = pct;
       if (this.selectedSubDeptFilter() && hasSubDeptTasks) {
         const sTotal = row.sub_dept_stats.total;
         const sDone = row.sub_dept_stats.completed;
         const sPct = sTotal > 0 ? Math.round((sDone / sTotal) * 100) : 0;
+        effectivePct = sPct;
         progressText = `${sDone} / ${sTotal} (${sPct}%)`;
       }
+
+      const progressFillClass = effectivePct >= 100 ? 'is-done' : (effectivePct === 0 ? 'is-empty' : '');
+      const progressDisplay = progressText !== '—' ? `
+        <div class="asg-progress-cell">
+          <span class="asg-progress-text">${progressText}</span>
+          <div class="asg-progress-track">
+            <div class="asg-progress-fill ${progressFillClass}" style="width: ${effectivePct}%;"></div>
+          </div>
+        </div>
+      ` : '—';
 
       return {
         ...row,
@@ -1207,8 +1644,11 @@ export class AssignmentsComponent implements OnInit {
         task_set_type: isInternal ? 'INTERNAL' : (row.task_set_type || row.type || 'REGULAR'),
         created_by_display: createdByDisplay,
         frequency_label: freqName,
-        frequency_display: frequencyDisplay,
+        frequency_badge: frequencyBadge,
+        cycle_display: cycleDisplay,
         branch_display: branchDisplay,
+        progress_display: progressDisplay,
+        due_display: dueDisplay,
         progress_text: progressText,
         due_schedule_text: dueScheduleText
       };
@@ -1267,6 +1707,23 @@ export class AssignmentsComponent implements OnInit {
       queryParamsHandling: 'merge'
     });
     this.loadAssignments();
+  }
+
+  toggleStatusCard(status: string | null) {
+    const next = status === null ? null : (this.selectedStatusFilter() === status ? null : status);
+    this.onStatusFilterChange(next);
+  }
+
+  getFrequencyClass(freq: string): string {
+    const f = (freq || '').toLowerCase();
+    if (f.includes('daily')) return 'asg-freq-daily';
+    if (f.includes('weekly')) return 'asg-freq-weekly';
+    if (f.includes('fortnight')) return 'asg-freq-fortnight';
+    if (f.includes('month')) return 'asg-freq-monthly';
+    if (f.includes('quarter')) return 'asg-freq-quarterly';
+    if (f.includes('semi') || f.includes('half')) return 'asg-freq-semi';
+    if (f.includes('year') || f.includes('annual')) return 'asg-freq-yearly';
+    return 'asg-freq-once';
   }
 
   onFrequencyFilterChange(value: string | null) {

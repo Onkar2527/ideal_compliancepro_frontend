@@ -390,6 +390,7 @@ export class TableComponent implements OnDestroy {
     // Debounce the search to prevent API overload when typing fast
     this.searchDebounceTimer = setTimeout(() => {
       if (!this.lazy() && this.table) {
+        this.table.first = 0;
         this.table.filterGlobal(value, 'contains');
         this.cdr.markForCheck();
       }

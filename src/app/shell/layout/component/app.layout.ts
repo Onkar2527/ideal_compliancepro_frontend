@@ -8,11 +8,12 @@ import { AppFooter } from './app.footer';
 import { LayoutService } from '../service/layout.service';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { NewCircularPopupComponent } from '../../../shared/components/new-circular-popup/new-circular-popup.component';
 
 @Component({
     selector: 'app-layout',
     standalone: true,
-    imports: [CommonModule, AppTopbar, AppSidebar, AppFooter, RouterModule, ToastModule, ConfirmDialogModule],
+    imports: [CommonModule, AppTopbar, AppSidebar, AppFooter, RouterModule, ToastModule, ConfirmDialogModule, NewCircularPopupComponent],
     template: `<div class="layout-wrapper" [ngClass]="containerClass">
         <app-topbar></app-topbar>
         <app-sidebar></app-sidebar>
@@ -25,6 +26,7 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
         <div class="layout-mask animate-fadein"></div>
         <p-toast position="top-right"></p-toast>
         <p-confirmDialog></p-confirmDialog>
+        <app-new-circular-popup></app-new-circular-popup>
     </div> `
 })
 export class AppLayout {

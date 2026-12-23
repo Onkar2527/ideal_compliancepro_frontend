@@ -1,6 +1,8 @@
-import { Component, OnInit, OnDestroy, inject, signal, effect } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal, computed, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { ComplianceApiService, Circular, Authority } from '../../core/services/api/compliance-api.service';
 import { AuthService } from '../../core/services/auth/auth.service';
 import { HttpClient } from '@angular/common/http';
@@ -107,6 +109,8 @@ export class CircularsComponent implements OnInit, OnDestroy {
   page = 1;
   limit = 10;
   searchQuery = '';
+  private allGroupedCirculars: any[] = [];
+  private amendmentParentMap = new Map<number, number | null>();
 
   newAuthorityId = signal<any>(null);
   referenceNo = '';
@@ -184,19 +188,66 @@ export class CircularsComponent implements OnInit, OnDestroy {
 
   private config: any = inject(APP_CONFIG);
 
+  // Authority-wise KPI summary cards (persisted across authority card clicks)
+  authoritySummaryCards = signal<{ id: number | null; name: string; shortName: string; count: number; colorClass: string }[]>([]);
+  totalAllAuthorities = signal<number>(0);
+
+  private readonly authorityColors = ['auth-blue', 'auth-purple', 'auth-teal', 'auth-orange', 'auth-green', 'auth-indigo'];
+
+  private getShortAuthorityName(name: string): string {
+    const match = name.match(/\(([^)]+)\)/);
+    if (match && match[1]) return match[1].trim();
+    return name.length > 22 ? name.slice(0, 20).trim() + '…' : name;
+  }
+
+  private updateAuthorityCountsFromList(list: any[]) {
+    const counts = new Map<string, { id: number | null; name: string; count: number }>();
+    for (const c of list) {
+      const name = String(c.authority_name || 'Other').trim();
+      const id = c.authority_id !== undefined && c.authority_id !== null ? Number(c.authority_id) : null;
+      const key = id !== null ? `id_${id}` : `name_${name.toLowerCase()}`;
+      const existing = counts.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        counts.set(key, { id, name, count: 1 });
+      }
+    }
+
+    const cards = Array.from(counts.values())
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+      .map((entry, idx) => ({
+        id: entry.id,
+        name: entry.name,
+        shortName: this.getShortAuthorityName(entry.name),
+        count: entry.count,
+        colorClass: this.authorityColors[idx % this.authorityColors.length]
+      }));
+
+    this.authoritySummaryCards.set(cards);
+    this.totalAllAuthorities.set(list.length);
+  }
+
+  filterByAuthorityCard(authorityId: number | null) {
+    if (authorityId === null) {
+      this.selectedAuthorityFilter.set(null);
+      this.handleAuthorityFilterChange();
+      return;
+    }
+    const next = this.selectedAuthorityFilter() === authorityId ? null : authorityId;
+    this.selectedAuthorityFilter.set(next);
+    this.handleAuthorityFilterChange();
+  }
+
   tableColumns: TableColumn[] = [
-    { field: 'reference_no', header: 'Reference No.', width: '170px' },
-    { field: 'authority_name', header: 'Authority', width: '150px' },
-    { field: 'category', header: 'Category', width: '190px' },
-    { field: 'title', header: 'Circular Title', width: '360px' },
-    { field: 'published_date', header: 'Circular Date', type: 'date', width: '100px' },
-    { field: 'circular_nature', header: 'Nature', type: 'badge', width: '160px' },
-    { field: 'task_count', header: 'Tasks', type: 'number', width: '75px', align: 'center', headerAlign: 'center', sortable: true },
+    { field: 'details_display', header: 'Circular Details', type: 'html', width: '38%', sortField: 'title' },
+    { field: 'date_nature_display', header: 'Date & Nature', type: 'html', width: '15%', sortField: 'published_date' },
+    { field: 'task_badge', header: 'Tasks', type: 'html', width: '8%', align: 'center', headerAlign: 'center', sortable: true, sortField: 'task_count' },
     {
       field: 'is_applicable',
       header: 'Applicable',
       type: 'boolean_toggle',
-      width: '85px',
+      width: '9%',
       align: 'center',
       headerAlign: 'center',
       sortable: false,
@@ -211,7 +262,7 @@ export class CircularsComponent implements OnInit, OnDestroy {
       field: 'is_active',
       header: 'Active',
       type: 'boolean_toggle',
-      width: '80px',
+      width: '8%',
       align: 'center',
       headerAlign: 'center',
       sortable: false,
@@ -222,7 +273,7 @@ export class CircularsComponent implements OnInit, OnDestroy {
       booleanActionTrueClass: 'p-button-success',
       booleanActionFalseClass: 'p-button-secondary'
     },
-    { field: 'ai_processing_status', header: 'Status', width: '110px' }
+    { field: 'status_badge', header: 'Status', type: 'html', width: '12%', align: 'center', headerAlign: 'center' }
   ];
 
   private auth = inject(AuthService);
@@ -269,6 +320,7 @@ export class CircularsComponent implements OnInit, OnDestroy {
       label: 'Amendment Chain',
       icon: 'pi pi-link',
       styleClass: 'text-teal-600',
+      visible: (row) => String(row?.circular_nature || '').toUpperCase().includes('AMEND'),
       command: (row) => this.openAmendmentChainModal(row)
     },
     // {
@@ -301,7 +353,10 @@ export class CircularsComponent implements OnInit, OnDestroy {
   highlightedCircularId = signal<number | null>(null);
 
   getCircularRowClass = (row: any) => {
-    return this.highlightedCircularId() === row.id ? 'highlighted-row' : '';
+    const classes: string[] = [];
+    if (this.highlightedCircularId() === row.id) classes.push('highlighted-row');
+    if (row?._isChildAmendment) classes.push('cm-table-row-amendment');
+    return classes.join(' ');
   };
 
   constructor(
@@ -406,10 +461,88 @@ export class CircularsComponent implements OnInit, OnDestroy {
     return `${year}-${month}-${day}`;
   }
 
+  private applyCurrentPage() {
+    const start = (this.page - 1) * this.limit;
+    const end = start + this.limit;
+    const slice = this.allGroupedCirculars.slice(start, end);
+    this.circulars.set(slice.map((c: any) => this.enrichCircularRow(c)));
+    this.totalRecords.set(this.allGroupedCirculars.length);
+  }
+
+  private groupCircularsSequentially(rawList: any[]): any[] {
+    const byId = new Map<number, any>();
+    for (const c of rawList) {
+      byId.set(Number(c.id), c);
+    }
+
+    const amendmentsByParent = new Map<number, any[]>();
+    const linkedChildIds = new Set<number>();
+
+    for (const c of rawList) {
+      const id = Number(c.id);
+      const isAmend = String(c.circular_nature || '').toUpperCase().includes('AMEND');
+      if (!isAmend) continue;
+
+      const parentId = this.amendmentParentMap.get(id) ?? (c.original_circular_id ? Number(c.original_circular_id) : null);
+      if (parentId && parentId !== id && byId.has(parentId)) {
+        const list = amendmentsByParent.get(parentId) || [];
+        list.push(c);
+        amendmentsByParent.set(parentId, list);
+        linkedChildIds.add(id);
+      }
+    }
+
+    const originalGroups: any[] = [];
+    const unlinkedAmendments: any[] = [];
+
+    for (const c of rawList) {
+      const id = Number(c.id);
+      if (linkedChildIds.has(id)) continue;
+
+      const isAmend = String(c.circular_nature || '').toUpperCase().includes('AMEND');
+      const kids = amendmentsByParent.get(id) || [];
+
+      if (isAmend && kids.length === 0) {
+        // Unlinked/standalone amendment (no original present in current list)
+        unlinkedAmendments.push({
+          ...c,
+          _isChildAmendment: false,
+          _totalAmendments: 0
+        });
+        continue;
+      }
+
+      // Emit Original circular first, followed immediately by all its linked Amendments
+      originalGroups.push({
+        ...c,
+        _isChildAmendment: false,
+        _totalAmendments: kids.length
+      });
+
+      if (kids.length > 0) {
+        kids.sort((a, b) => {
+          const da = a.published_date ? new Date(a.published_date).getTime() : 0;
+          const db = b.published_date ? new Date(b.published_date).getTime() : 0;
+          return da - db || Number(a.id) - Number(b.id);
+        });
+        kids.forEach((kid, idx) => {
+          originalGroups.push({
+            ...kid,
+            _isChildAmendment: true,
+            _amendmentIndex: idx + 1,
+            _parentCircularId: id
+          });
+        });
+      }
+    }
+
+    return [...originalGroups, ...unlinkedAmendments];
+  }
+
   loadData(isRefresh = false) {
     const params: any = {
-      page: this.page,
-      limit: this.limit,
+      page: 1,
+      limit: 1000,
     };
     if (this.searchQuery) {
       params.search = this.searchQuery;
@@ -438,23 +571,114 @@ export class CircularsComponent implements OnInit, OnDestroy {
     }
 
     this.loading.set(true);
+    const fetchLimit = 1000;
+    params.page = 1;
+    params.limit = fetchLimit;
+
     this.api.getCirculars(params).subscribe({
       next: (res) => {
-        this.circulars.set(res.data);
-        this.totalRecords.set(res.total);
-        this.loading.set(false);
-        if (isRefresh) {
-          this.messageService.add({ severity: 'info', summary: 'Refreshed', detail: 'Circulars list refreshed', life: 2500 });
-        }
+        const firstPageData = Array.isArray(res.data) ? res.data : [];
+        const totalFromApi = Number(res.total) || firstPageData.length;
 
-        // Auto scroll to highlighted row if exists
-        if (this.highlightedCircularId()) {
-          setTimeout(() => {
-            const el = document.querySelector('.highlighted-row');
-            if (el) {
-              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const processAllRows = (combinedRaw: any[]) => {
+          // Deduplicate by id in case backend pagination overlaps
+          const seen = new Set<number>();
+          const rawList = combinedRaw.filter((c: any) => {
+            const id = Number(c?.id);
+            if (!id || seen.has(id)) return false;
+            seen.add(id);
+            return true;
+          });
+
+          // Populate parent map directly from backend response to avoid N+1 /amendment-chain calls
+          const uncachedAmendments = rawList.filter((c: any) => {
+            const id = Number(c.id);
+            const isAmend = String(c.circular_nature || '').toUpperCase().includes('AMEND');
+            if (!isAmend) return false;
+            if (Object.prototype.hasOwnProperty.call(c, 'original_circular_id')) {
+              const origId = c.original_circular_id ? Number(c.original_circular_id) : null;
+              this.amendmentParentMap.set(id, origId);
+              return false;
             }
-          }, 300);
+            return !this.amendmentParentMap.has(id);
+          });
+
+          const finalize = () => {
+            this.allGroupedCirculars = this.groupCircularsSequentially(rawList);
+            // Refresh authority card counts only when not narrowed to a single authority
+            if (authId === null || authId === undefined) {
+              this.updateAuthorityCountsFromList(this.allGroupedCirculars);
+              if (totalFromApi > this.allGroupedCirculars.length) {
+                this.totalAllAuthorities.set(totalFromApi);
+              }
+            }
+            const maxPage = Math.max(1, Math.ceil(this.allGroupedCirculars.length / this.limit));
+            if (this.page > maxPage) this.page = 1;
+            this.applyCurrentPage();
+            this.loading.set(false);
+            if (isRefresh) {
+              this.messageService.add({ severity: 'info', summary: 'Refreshed', detail: 'Circulars list refreshed', life: 2500 });
+            }
+
+            if (this.highlightedCircularId()) {
+              setTimeout(() => {
+                const el = document.querySelector('.highlighted-row');
+                if (el) {
+                  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+              }, 300);
+            }
+          };
+
+          if (uncachedAmendments.length === 0) {
+            finalize();
+            return;
+          }
+
+          const chainCalls = uncachedAmendments.map((c: any) =>
+            this.api.getAmendmentChain(Number(c.id)).pipe(catchError(() => of(null)))
+          );
+
+          forkJoin(chainCalls).subscribe({
+            next: (chains) => {
+              uncachedAmendments.forEach((c: any, idx: number) => {
+                const chain = chains[idx];
+                const origId = chain?.original?.id ? Number(chain.original.id) : null;
+                this.amendmentParentMap.set(Number(c.id), origId);
+                if (origId && Array.isArray(chain?.amendments)) {
+                  chain.amendments.forEach((am: any) => {
+                    if (am?.id) this.amendmentParentMap.set(Number(am.id), origId);
+                  });
+                }
+              });
+              finalize();
+            },
+            error: () => finalize()
+          });
+        };
+
+        // If backend has more rows than returned in page 1, automatically fetch remaining pages
+        if (totalFromApi > firstPageData.length && firstPageData.length > 0) {
+          const actualPageSize = firstPageData.length;
+          const totalPages = Math.ceil(totalFromApi / actualPageSize);
+          const remainingCalls = [];
+          for (let p = 2; p <= totalPages; p++) {
+            remainingCalls.push(
+              this.api.getCirculars({ ...params, page: p, limit: actualPageSize }).pipe(catchError(() => of({ data: [] })))
+            );
+          }
+          forkJoin(remainingCalls).subscribe({
+            next: (pages) => {
+              const allRows = [...firstPageData];
+              for (const pg of pages) {
+                if (Array.isArray(pg?.data)) allRows.push(...pg.data);
+              }
+              processAllRows(allRows);
+            },
+            error: () => processAllRows(firstPageData)
+          });
+        } else {
+          processAllRows(firstPageData);
         }
       },
       error: (err) => {
@@ -499,8 +723,14 @@ export class CircularsComponent implements OnInit, OnDestroy {
   handleLazyLoad(event: any) {
     this.page = Math.floor(event.first / event.rows) + 1;
     this.limit = event.rows;
-    if (event.globalFilter !== undefined) {
+    if (event.globalFilter !== undefined && event.globalFilter !== this.searchQuery) {
       this.searchQuery = event.globalFilter;
+      this.loadData();
+      return;
+    }
+    if (this.allGroupedCirculars.length > 0) {
+      this.applyCurrentPage();
+      return;
     }
     this.loadData();
   }
@@ -961,6 +1191,93 @@ export class CircularsComponent implements OnInit, OnDestroy {
   }
 
   // ── Amendment Chain ──────────────────────────────────────────────────────────
+
+  private escapeHtml(val: any): string {
+    return String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  private enrichCircularRow(c: any): any {
+    const title = this.escapeHtml(c.title || 'Untitled Circular');
+    const refNo = c.reference_no ? this.escapeHtml(c.reference_no) : '';
+    const authority = c.authority_name ? this.escapeHtml(c.authority_name) : '';
+    const category = c.category ? this.escapeHtml(c.category) : '';
+
+    const isChildAmendment = !!c._isChildAmendment;
+    const totalAmendments = Number(c._totalAmendments) || 0;
+    const amendSeqLabel = isChildAmendment && c._amendmentIndex ? `AMENDMENT ${c._amendmentIndex}` : '';
+
+    const detailsDisplay = `
+      <div class="cm-details-cell ${isChildAmendment ? 'cm-is-child-amendment' : ''}">
+        <span class="cm-title" title="${title}">
+          ${isChildAmendment ? `<span class="cm-branch-arrow" title="Amendment of original circular">&#8627;</span>` : ''}
+          ${title}
+        </span>
+        <div class="cm-meta-row">
+          ${refNo ? `<span class="cm-chip cm-chip-ref">${refNo}</span>` : ''}
+          ${authority ? `<span class="cm-chip cm-chip-auth"><i class="pi pi-shield"></i> ${authority}</span>` : ''}
+          ${category ? `<span class="cm-chip cm-chip-cat">${category}</span>` : ''}
+          ${totalAmendments > 0 ? `<span class="cm-chip cm-chip-amend-count"><i class="pi pi-link"></i> ${totalAmendments} ${totalAmendments === 1 ? 'Amendment' : 'Amendments'}</span>` : ''}
+        </div>
+      </div>
+    `;
+
+    let dateLabel = '—';
+    if (c.published_date) {
+      const d = new Date(c.published_date);
+      if (!isNaN(d.getTime())) {
+        dateLabel = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      }
+    }
+
+    const rawNature = String(c.circular_nature || 'ORIGINAL').toUpperCase();
+    const isAmendment = rawNature.includes('AMEND');
+    const natureLabel = amendSeqLabel || (isAmendment ? 'AMENDMENT' : (rawNature.includes('SUPERS') ? 'SUPERSEDES' : 'ORIGINAL'));
+    const natureClass = isAmendment ? 'cm-nature-amend' : (rawNature.includes('SUPERS') ? 'cm-nature-super' : 'cm-nature-orig');
+    const natureIcon = isAmendment ? 'pi-pencil' : 'pi-bookmark';
+
+    const dateNatureDisplay = `
+      <div class="cm-date-nature-cell">
+        <span class="cm-date-text"><i class="pi pi-calendar"></i> ${dateLabel}</span>
+        <span class="cm-nature-pill ${natureClass}"><i class="pi ${natureIcon}"></i> ${natureLabel}</span>
+      </div>
+    `;
+
+    const taskCount = Number(c.task_count) || 0;
+    const taskBadge = taskCount > 0
+      ? `<span class="cm-task-pill has-tasks" title="${taskCount} linked compliance task(s)">${taskCount}</span>`
+      : `<span class="cm-task-pill no-tasks">0</span>`;
+
+    const rawStatus = String(c.ai_processing_status || 'PENDING').toUpperCase();
+    let statusClass = 'cm-status-muted';
+    let statusIcon = 'pi-clock';
+    let statusText = rawStatus.charAt(0) + rawStatus.slice(1).toLowerCase();
+    if (rawStatus === 'COMPLETED') {
+      statusClass = 'cm-status-done';
+      statusIcon = 'pi-check-circle';
+    } else if (rawStatus === 'PROCESSING' || rawStatus === 'QUEUED') {
+      statusClass = 'cm-status-proc';
+      statusIcon = 'pi-spin pi-spinner';
+    } else if (rawStatus === 'FAILED') {
+      statusClass = 'cm-status-fail';
+      statusIcon = 'pi-times-circle';
+    } else if (rawStatus === 'SKIPPED') {
+      statusClass = 'cm-status-muted';
+      statusIcon = 'pi-minus-circle';
+    }
+    const statusBadge = `<span class="cm-status-pill ${statusClass}"><i class="pi ${statusIcon}"></i> ${statusText}</span>`;
+
+    return {
+      ...c,
+      details_display: detailsDisplay,
+      date_nature_display: dateNatureDisplay,
+      task_badge: taskBadge,
+      status_badge: statusBadge
+    };
+  }
 
   openAmendmentChainModal(row: any) {
     this.showAmendmentChainModal.set(true);

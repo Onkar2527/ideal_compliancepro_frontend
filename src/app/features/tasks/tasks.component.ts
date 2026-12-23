@@ -67,9 +67,19 @@ import { BulkUploadComponent } from './bulk-upload/bulk-upload.component';
       </div>
     }
 
-    <div class="card">
-      <div class="flex align-items-center justify-content-between mb-4">
-        <h5 class="m-0 text-xl font-semibold">Task Master</h5>
+    <div class="card tm-page-card">
+      <div class="tm-header">
+        <div class="tm-title-group">
+          <div class="tm-header-icon">
+            <i class="pi pi-check-square"></i>
+          </div>
+          <div>
+            <h5 class="tm-title">Task Master</h5>
+            <p class="tm-subtitle">
+              Review, approve, and manage compliance tasks mapped to regulatory circulars
+            </p>
+          </div>
+        </div>
         <div class="flex align-items-center gap-2">
           @if (cameFromCirculars() && !currentCircular()) {
             <button
@@ -107,41 +117,41 @@ import { BulkUploadComponent } from './bulk-upload/bulk-upload.component';
         <!-- Summary Stats -->
         <div class="flex gap-3">
           <div 
-            class="surface-card shadow-1 p-3 border-round border-left-3 cursor-pointer flex-1 flex justify-content-between align-items-center transition-colors transition-duration-200"
-            [ngClass]="{'border-primary bg-primary-50': activeFilter() === 'All', 'border-400 hover:surface-hover': activeFilter() !== 'All'}"
+            class="task-stat-card task-stat-total shadow-1 p-3 border-round cursor-pointer flex-1 flex justify-content-between align-items-center"
+            [class.is-active]="activeFilter() === 'All'"
             (click)="setActiveFilter('All')">
             <div>
-              <span class="block text-500 font-medium mb-1">Total Tasks</span>
-              <div class="text-900 font-bold text-2xl">{{ totalCount() }}</div>
+              <span class="block task-stat-label font-medium mb-1">Total Tasks</span>
+              <div class="task-stat-value font-bold text-2xl">{{ totalCount() }}</div>
             </div>
-            <div class="flex align-items-center justify-content-center bg-primary-100 border-round" style="width: 2.5rem; height: 2.5rem">
-              <i class="pi pi-list text-primary text-xl"></i>
+            <div class="flex align-items-center justify-content-center task-stat-icon task-stat-icon-total border-round" style="width: 2.5rem; height: 2.5rem">
+              <i class="pi pi-list text-xl"></i>
             </div>
           </div>
           
           <div 
-            class="surface-card shadow-1 p-3 border-round border-left-3 cursor-pointer flex-1 flex justify-content-between align-items-center transition-colors transition-duration-200"
-            [ngClass]="{'border-orange-500 bg-orange-50': activeFilter() === 'Pending', 'border-400 hover:surface-hover': activeFilter() !== 'Pending'}"
+            class="task-stat-card task-stat-pending shadow-1 p-3 border-round cursor-pointer flex-1 flex justify-content-between align-items-center"
+            [class.is-active]="activeFilter() === 'Pending'"
             (click)="setActiveFilter('Pending')">
             <div>
-              <span class="block text-500 font-medium mb-1">Pending Approval</span>
-              <div class="text-900 font-bold text-2xl">{{ pendingCount() }}</div>
+              <span class="block task-stat-label font-medium mb-1">Pending Approval</span>
+              <div class="task-stat-value font-bold text-2xl">{{ pendingCount() }}</div>
             </div>
-            <div class="flex align-items-center justify-content-center bg-orange-100 border-round" style="width: 2.5rem; height: 2.5rem">
-              <i class="pi pi-clock text-orange-500 text-xl"></i>
+            <div class="flex align-items-center justify-content-center task-stat-icon task-stat-icon-pending border-round" style="width: 2.5rem; height: 2.5rem">
+              <i class="pi pi-clock text-xl"></i>
             </div>
           </div>
 
           <div 
-            class="surface-card shadow-1 p-3 border-round border-left-3 cursor-pointer flex-1 flex justify-content-between align-items-center transition-colors transition-duration-200"
-            [ngClass]="{'border-green-500 bg-green-50': activeFilter() === 'Approved', 'border-400 hover:surface-hover': activeFilter() !== 'Approved'}"
+            class="task-stat-card task-stat-approved shadow-1 p-3 border-round cursor-pointer flex-1 flex justify-content-between align-items-center"
+            [class.is-active]="activeFilter() === 'Approved'"
             (click)="setActiveFilter('Approved')">
             <div>
-              <span class="block text-500 font-medium mb-1">Approved Tasks</span>
-              <div class="text-900 font-bold text-2xl">{{ approvedCount() }}</div>
+              <span class="block task-stat-label font-medium mb-1">Approved Tasks</span>
+              <div class="task-stat-value font-bold text-2xl">{{ approvedCount() }}</div>
             </div>
-            <div class="flex align-items-center justify-content-center bg-green-100 border-round" style="width: 2.5rem; height: 2.5rem">
-              <i class="pi pi-check text-green-500 text-xl"></i>
+            <div class="flex align-items-center justify-content-center task-stat-icon task-stat-icon-approved border-round" style="width: 2.5rem; height: 2.5rem">
+              <i class="pi pi-check text-xl"></i>
             </div>
           </div>
         </div>
@@ -153,6 +163,7 @@ import { BulkUploadComponent } from './bulk-upload/bulk-upload.component';
             [data]="allTasks()"
             [loading]="loading()"
             [columns]="tableColumns"
+            [globalFilterFields]="['description', 'circular_title', 'authority_name', 'header_name', 'created_by_name', 'status']"
             [actions]="tableActions"
             [showAddButton]="canCreateTask"
             (onAdd)="openCreateManualTaskModal()"
@@ -602,6 +613,222 @@ import { BulkUploadComponent } from './bulk-upload/bulk-upload.component';
     </div>
   `,
   styles: [`
+    .tm-page-card {
+      padding: 1.25rem;
+    }
+
+    .tm-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .tm-title-group {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .tm-header-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+
+    .tm-title {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-color, #0f172a);
+    }
+
+    .tm-subtitle {
+      margin: 0.15rem 0 0;
+      font-size: 0.82rem;
+      color: var(--text-color-secondary, #64748b);
+    }
+
+    :host ::ng-deep .tm-task-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 0.32rem;
+      min-width: 260px;
+    }
+
+    :host ::ng-deep .tm-task-desc {
+      font-size: 0.84rem;
+      font-weight: 500;
+      line-height: 1.38;
+      color: var(--text-color, #0f172a);
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    :host ::ng-deep .tm-task-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+    }
+
+    :host ::ng-deep .tm-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: 0.69rem;
+      font-weight: 600;
+      padding: 0.12rem 0.45rem;
+      border-radius: 6px;
+      max-width: 100%;
+    }
+
+    :host ::ng-deep .tm-chip i {
+      font-size: 0.62rem;
+      flex-shrink: 0;
+    }
+
+    :host ::ng-deep .tm-chip-circ {
+      background: var(--surface-ground, #f8fafc);
+      color: #475569;
+      border: 1px solid #e2e8f0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 420px;
+    }
+
+    :host ::ng-deep .tm-source-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.28rem;
+    }
+
+    :host ::ng-deep .tm-auth-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.18rem 0.5rem;
+      border-radius: 6px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      white-space: nowrap;
+    }
+
+    :host ::ng-deep .tm-auth-pill.is-internal {
+      background: #f0fdfa;
+      color: #0f766e;
+      border-color: #99f6e4;
+    }
+
+    :host ::ng-deep .tm-header-pill {
+      font-size: 0.69rem;
+      font-weight: 600;
+      color: #475569;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 0.12rem 0.42rem;
+    }
+
+    :host ::ng-deep .tm-creator {
+      font-size: 0.79rem;
+      font-weight: 500;
+      color: var(--text-color-secondary, #475569);
+    }
+
+    :host ::ng-deep .p-datatable-tbody > tr > td {
+      padding: 0.6rem 0.65rem !important;
+      vertical-align: middle;
+    }
+
+    :host ::ng-deep .p-datatable-thead > tr > th {
+      padding: 0.6rem 0.65rem !important;
+      font-size: 0.72rem;
+    }
+
+    .task-stat-card {
+      background: var(--surface-card, #ffffff);
+      border: 1px solid var(--surface-border, #e2e8f0);
+      border-radius: 10px;
+      border-left: 4px solid #cbd5e1;
+      transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .task-stat-card:hover {
+      background: var(--surface-hover, #f8fafc);
+    }
+
+    .task-stat-label {
+      color: var(--text-color-secondary, #64748b);
+      font-size: 0.74rem;
+    }
+
+    .task-stat-value {
+      color: var(--text-color, #0f172a);
+    }
+
+    .task-stat-total.is-active {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      border-left-color: #2563eb;
+    }
+
+    .task-stat-pending.is-active {
+      background: #fff7ed;
+      border-color: #fed7aa;
+      border-left-color: #f97316;
+    }
+
+    .task-stat-approved.is-active {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+      border-left-color: #16a34a;
+    }
+
+    .task-stat-total.is-active .task-stat-label,
+    .task-stat-pending.is-active .task-stat-label,
+    .task-stat-approved.is-active .task-stat-label {
+      color: #475569;
+    }
+
+    .task-stat-total.is-active .task-stat-value,
+    .task-stat-pending.is-active .task-stat-value,
+    .task-stat-approved.is-active .task-stat-value {
+      color: #0f172a;
+    }
+
+    .task-stat-icon-total {
+      background: #dbeafe;
+      color: #2563eb;
+    }
+
+    .task-stat-icon-pending {
+      background: #ffedd5;
+      color: #ea580c;
+    }
+
+    .task-stat-icon-approved {
+      background: #dcfce7;
+      color: #16a34a;
+    }
+
     :host ::ng-deep .task-drawer .p-drawer-content {
       display: flex;
       flex-direction: column;
@@ -798,16 +1025,16 @@ export class TasksComponent implements OnInit {
   selectedTasksList: ComplianceTask[] = [];
 
   tableColumns: TableColumn[] = [
-    { field: 'circular_title', header: 'Circular Title', width: '20%', filterable: true },
-    { field: 'authority_name', header: 'Authority', width: '15%', filterable: true },
-    { field: 'header_name', header: 'Task Header', width: '15%' },
-    { field: 'description', header: 'Task Description', width: '25%' },
-    { field: 'created_by_name', header: 'Created By', width: '12%', filterable: true },
+    { field: 'task_details_display', header: 'Task Description & Circular', type: 'html', width: '58%', sortField: 'description', filterable: true },
+    { field: 'source_display', header: 'Authority / Header', type: 'html', width: '18%', sortField: 'authority_name', filterable: true },
+    { field: 'created_by_display', header: 'Created By', type: 'html', width: '12%', filterable: true },
     {
       field: 'status',
       header: 'Status',
       type: 'badge',
-      width: '10%',
+      width: '12%',
+      align: 'center',
+      headerAlign: 'center',
       filterable: true
     }
   ];
@@ -1088,13 +1315,52 @@ export class TasksComponent implements OnInit {
 
     this.api.getTasks(params).subscribe({
       next: (res) => {
-        const mappedTasks = res.data.map((t: any) => ({
-          ...t,
-          circular_title: t.circular_title || (t.circular_id ? `Circular #${t.circular_id}` : 'Internal Task'),
-          authority_name: t.authority_name || (t.circular_id ? '—' : 'Internal'),
-          created_by_name: t.created_by_username || t.created_by_name || t.creator_name || (t.created_by ? `User #${t.created_by}` : '—'),
-          status: t.is_approved ? 'Approved' : 'Pending'
-        }));
+        const esc = (v: any) => String(v ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+
+        const mappedTasks = res.data.map((t: any) => {
+          const circularTitle = t.circular_title || (t.circular_id ? `Circular #${t.circular_id}` : 'Internal Task');
+          const authorityName = t.authority_name || (t.circular_id ? '—' : 'Internal');
+          const createdByName = t.created_by_username || t.created_by_name || t.creator_name || (t.created_by ? `User #${t.created_by}` : '—');
+          const isInternal = !t.circular_id || String(authorityName).toLowerCase() === 'internal';
+          const desc = t.description || '—';
+
+          const taskDetailsDisplay = `
+            <div class="tm-task-cell">
+              <span class="tm-task-desc" title="${esc(desc)}">${esc(desc)}</span>
+              <div class="tm-task-meta">
+                <span class="tm-chip tm-chip-circ" title="${esc(circularTitle)}">
+                  <i class="pi pi-file"></i> ${esc(circularTitle)}
+                </span>
+              </div>
+            </div>
+          `;
+
+          const sourceDisplay = `
+            <div class="tm-source-cell">
+              <span class="tm-auth-pill ${isInternal ? 'is-internal' : ''}">
+                <i class="pi pi-shield" style="font-size: 0.65rem;"></i> ${esc(authorityName)}
+              </span>
+              ${t.header_name ? `<span class="tm-header-pill">${esc(t.header_name)}</span>` : ''}
+            </div>
+          `;
+
+          const createdByDisplay = `<span class="tm-creator">${esc(createdByName)}</span>`;
+
+          return {
+            ...t,
+            circular_title: circularTitle,
+            authority_name: authorityName,
+            created_by_name: createdByName,
+            task_details_display: taskDetailsDisplay,
+            source_display: sourceDisplay,
+            created_by_display: createdByDisplay,
+            status: t.is_approved ? 'Approved' : 'Pending'
+          };
+        });
         this.allTasks.set(mappedTasks);
         this.totalRecords.set(res.total);
         this.loading.set(false);

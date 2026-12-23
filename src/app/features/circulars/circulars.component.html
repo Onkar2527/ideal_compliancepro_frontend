@@ -1,12 +1,56 @@
-<div class="card">
-  <div class="flex align-items-center justify-content-between mb-4">
-    <h5 class="m-0 text-xl font-semibold">Circular Master</h5>
+<div class="card cm-page-card">
+  <div class="cm-header">
+    <div class="cm-title-group">
+      <div class="cm-header-icon">
+        <i class="pi pi-file-pdf"></i>
+      </div>
+      <div>
+        <h5 class="cm-title">Circular Master</h5>
+        <p class="cm-subtitle">
+          Manage regulatory circulars, amendments, linked compliance tasks, and bank applicability
+        </p>
+      </div>
+    </div>
   </div>
 
+  <!-- Authority-wise Clickable KPI Summary Strip -->
+  <div class="cm-kpi-strip cm-kpi-authorities">
+    <button
+      type="button"
+      class="cm-kpi-card cm-kpi-total"
+      [class.is-active]="selectedAuthorityFilter() === null"
+      (click)="filterByAuthorityCard(null)"
+      pTooltip="Show circulars from all authorities"
+      tooltipPosition="top"
+    >
+      <div>
+        <span class="cm-kpi-label">Total Circulars</span>
+        <span class="cm-kpi-value">{{ totalAllAuthorities() || totalRecords() }}</span>
+      </div>
+      <span class="cm-kpi-icon icon-total"><i class="pi pi-book"></i></span>
+    </button>
+
+    <button
+      type="button"
+      *ngFor="let auth of authoritySummaryCards()"
+      class="cm-kpi-card"
+      [ngClass]="[auth.colorClass, selectedAuthorityFilter() === auth.id ? 'is-active' : '']"
+      (click)="filterByAuthorityCard(auth.id)"
+      [pTooltip]="'Show only ' + auth.name + ' circulars'"
+      tooltipPosition="top"
+    >
+      <div class="cm-kpi-text">
+        <span class="cm-kpi-label" [title]="auth.name">{{ auth.shortName }}</span>
+        <span class="cm-kpi-value">{{ auth.count }}</span>
+      </div>
+      <span class="cm-kpi-icon"><i class="pi pi-shield"></i></span>
+    </button>
+  </div>
 
     <app-table
         [data]="circulars()"
         [columns]="tableColumns"
+        [globalFilterFields]="['title', 'reference_no', 'authority_name', 'category', 'circular_nature', 'ai_processing_status']"
         [actions]="tableActions"
         [loading]="loading()"
         [rowClass]="getCircularRowClass"
@@ -20,8 +64,8 @@
         (onSearch)="handleSearch($event)"
         (onRefresh)="loadData(true)"
         (onActionClick)="handleTableActionClick($event)"
-        [tableStyle]="{ 'table-layout': 'fixed', 'min-width': '85rem', 'width': '100%' }"
-        [actionsWidth]="'14rem'"
+        [tableStyle]="{ 'width': '100%' }"
+        [actionsWidth]="'10.5rem'"
     >
       <ng-container toolbar-actions>
         <div class="flex align-items-center gap-2">

@@ -1,0 +1,154 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="true"
+  [dismissableMask]="false"
+  [style]="{ width: '720px', maxWidth: '94vw' }"
+  styleClass="new-circular-popup-dialog"
+  (onHide)="close()"
+>
+  <ng-template pTemplate="header">
+    <div class="popup-header">
+      <div class="popup-header-icon">
+        <i class="pi pi-bell"></i>
+      </div>
+      <div class="popup-header-text">
+        <h3 class="popup-title">New &amp; Active Circulars</h3>
+        <p class="popup-subtitle">
+          {{ items().length }} recently added {{ items().length === 1 ? 'circular' : 'circulars' }} (last 8 days) for your
+          <strong>{{ roleLabel() }}</strong> account
+        </p>
+      </div>
+    </div>
+  </ng-template>
+
+  <div class="popup-list">
+    <div
+      *ngFor="let item of items(); let i = index"
+      class="circular-card"
+      [class.is-urgent]="item.severity === 'danger'"
+      [class.is-warn]="item.severity === 'warn'"
+    >
+      <div class="card-top">
+        <div class="card-title-group">
+          <div class="card-name-row">
+            <span class="card-index">{{ i + 1 }}</span>
+            <span class="card-title">{{ item.title }}</span>
+          </div>
+          <div class="card-badges">
+            <span class="source-chip" [class.source-regulatory]="item.source === 'CIRCULAR'">
+              {{ item.sourceLabel }}
+            </span>
+            <span *ngIf="item.referenceNo" class="ref-chip">
+              <i class="pi pi-hashtag"></i> {{ item.referenceNo }}
+            </span>
+          </div>
+        </div>
+
+        <p-tag [value]="item.statusLabel" [severity]="item.severity" styleClass="status-pill" />
+      </div>
+
+      <!-- Key Circular Details: Issued By, Branch to Follow, Required Frequency, Dates -->
+      <div class="card-timeline">
+        <div class="timeline-item">
+          <i class="pi pi-shield"></i>
+          <div>
+            <span class="timeline-label">Issued By</span>
+            <span class="timeline-value">{{ item.issuedBy }}</span>
+          </div>
+        </div>
+
+        <div class="timeline-item">
+          <i class="pi pi-building"></i>
+          <div>
+            <span class="timeline-label">Branch / Dept to Follow</span>
+            <span class="timeline-value">{{ item.branchToFollow }}</span>
+          </div>
+        </div>
+
+        <div class="timeline-item">
+          <i class="pi pi-sync"></i>
+          <div>
+            <span class="timeline-label">Required Frequency</span>
+            <span class="timeline-value">{{ item.frequencyLabel }}</span>
+          </div>
+        </div>
+
+        <div class="timeline-item">
+          <i class="pi pi-calendar"></i>
+          <div>
+            <span class="timeline-label">Issued Date</span>
+            <span class="timeline-value">
+              {{ item.issuedDate ? (item.issuedDate | date: 'dd/MM/yyyy') : '—' }}
+            </span>
+            <span class="timeline-sub">{{ item.issuedAgoLabel }}</span>
+          </div>
+        </div>
+
+        <div class="timeline-item" *ngIf="item.endDate">
+          <i class="pi pi-clock"></i>
+          <div>
+            <span class="timeline-label">Completion Due</span>
+            <span class="timeline-value">{{ item.endDate | date: 'dd/MM/yyyy' }}</span>
+            <span class="timeline-sub">{{ item.completionSummary }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-progress" *ngIf="item.totalDays !== null">
+        <div class="progress-meta">
+          <span class="progress-highlight">
+            {{ item.issuedAgoLabel }} &bull; {{ item.completionSummary }}
+          </span>
+          <span class="progress-elapsed">{{ getElapsedLabel(item) }}</span>
+        </div>
+        <div class="progress-track">
+          <div
+            class="progress-fill"
+            [class.fill-danger]="item.severity === 'danger'"
+            [class.fill-warn]="item.severity === 'warn'"
+            [class.fill-success]="item.severity === 'success'"
+            [style.width.%]="item.progressPercent"
+          ></div>
+        </div>
+      </div>
+
+      <div class="card-actions" *ngIf="item.fileUrl">
+        <p-button
+          label="Open Attachment"
+          icon="pi pi-external-link"
+          size="small"
+          [text]="true"
+          (click)="openFile(item)"
+        />
+      </div>
+    </div>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="popup-footer">
+      <div class="popup-footer-right">
+        <p-button
+          label="Close"
+          icon="pi pi-times"
+          [outlined]="true"
+          severity="secondary"
+          pTooltip="Close now — show again on next login"
+          tooltipPosition="top"
+          (click)="close()"
+        />
+        <p-button
+          label="I Understand"
+          icon="pi pi-check"
+          severity="primary"
+          pTooltip="Don't show these circulars again until a new one is added"
+          tooltipPosition="top"
+          (click)="markUnderstood()"
+        />
+      </div>
+    </div>
+  </ng-template>
+</p-dialog>
