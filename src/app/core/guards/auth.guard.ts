@@ -10,7 +10,7 @@ export const authGuard: CanActivateFn = (route, state) => {
     return true;
   }
 
-  // Redirect to login page with return url
-  router.navigate(['/login'], { queryParams: { returnUrl: state.url } });
+  // Redirect to AssurePro login (falls back to local /login if not configured)
+  authService.redirectToAssureProLogin();
   return false;
 };

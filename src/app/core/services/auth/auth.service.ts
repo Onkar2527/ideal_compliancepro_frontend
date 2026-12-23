@@ -190,6 +190,17 @@ export class AuthService {
     );
   }
 
+  ssoLogin(code: string): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.apiUrl}/sso-login`, { code }).pipe(
+      tap(res => {
+        const user = this.normalizeUser(res.user);
+        setSessionAuth(res.access_token, user);
+        this.isLoggedIn.set(true);
+        this.currentUser.set(user);
+      })
+    );
+  }
+
   sendResetPasswordOtp(username: string): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/forgot-password/send-otp`, { username });
   }
@@ -222,11 +233,20 @@ export class AuthService {
     }
   }
 
+  redirectToAssureProLogin(): void {
+    const loginUrl = this.config.assureProLoginUrl;
+    if (loginUrl && typeof window !== 'undefined') {
+      window.location.href = loginUrl;
+      return;
+    }
+    this.router.navigate(['/login']);
+  }
+
   private clearSessionAndRedirect(): void {
     clearSessionAuth();
     this.isLoggedIn.set(false);
     this.currentUser.set(null);
-    this.router.navigate(['/login']);
+    this.redirectToAssureProLogin();
   }
 
   private checkToken(): boolean {

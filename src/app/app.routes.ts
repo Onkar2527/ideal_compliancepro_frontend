@@ -51,6 +51,10 @@ export const routes: Routes = [
       { path: 'compliance-summary', redirectTo: 'summary', pathMatch: 'full' },
     ]
   },
+  {
+    path: 'sso',
+    loadComponent: () => import('./features/auth/sso-callback.component').then(m => m.SsoCallbackComponent)
+  },
   { 
     path: 'login', 
     loadComponent: () => import('./features/auth/login.component').then(m => m.LoginComponent) 

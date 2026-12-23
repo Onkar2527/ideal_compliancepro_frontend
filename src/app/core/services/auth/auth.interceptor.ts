@@ -32,7 +32,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         sessionStorage.removeItem('user');
         authService.isLoggedIn.set(false);
         authService.currentUser.set(null);
-        router.navigate(['/login']);
+        authService.redirectToAssureProLogin();
       }
       return throwError(() => error);
     })

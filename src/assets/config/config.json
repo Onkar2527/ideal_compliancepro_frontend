@@ -1,6 +1,7 @@
 {
   "company_uuid4": "from_config",
   "apiUrl": "http://localhost:3580",
+  "assureProLoginUrl": "http://localhost:4200/#/login",
   "bank_name": "Ahilyanagar District Central Co-operative Bank.",
   "cco_task_set_access": 0,
   "direct_subdept_assignment": 0,
