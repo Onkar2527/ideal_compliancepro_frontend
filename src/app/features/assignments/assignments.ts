@@ -55,7 +55,7 @@ import { SelectModule } from 'primeng/select';
         >
           <div>
             <span class="asg-kpi-label">Total Records</span>
-            <span class="asg-kpi-value">{{ totalRecords() }}</span>
+            <span class="asg-kpi-value">{{ kpiTotalCount() }}</span>
           </div>
           <span class="asg-kpi-icon icon-total"><i class="pi pi-layers"></i></span>
         </button>
@@ -67,7 +67,7 @@ import { SelectModule } from 'primeng/select';
           (click)="toggleStatusCard('OVERDUE')"
         >
           <div>
-            <span class="asg-kpi-label">Overdue (Page)</span>
+            <span class="asg-kpi-label">Overdue</span>
             <span class="asg-kpi-value">{{ overdueCount() }}</span>
           </div>
           <span class="asg-kpi-icon icon-overdue"><i class="pi pi-exclamation-circle"></i></span>
@@ -80,7 +80,7 @@ import { SelectModule } from 'primeng/select';
           (click)="toggleStatusCard('In_Progress')"
         >
           <div>
-            <span class="asg-kpi-label">In Progress (Page)</span>
+            <span class="asg-kpi-label">In Progress</span>
             <span class="asg-kpi-value">{{ inProgressCount() }}</span>
           </div>
           <span class="asg-kpi-icon icon-progress"><i class="pi pi-spinner"></i></span>
@@ -93,7 +93,7 @@ import { SelectModule } from 'primeng/select';
           (click)="toggleStatusCard('REVIEW_PENDING')"
         >
           <div>
-            <span class="asg-kpi-label">In Review (Page)</span>
+            <span class="asg-kpi-label">In Review</span>
             <span class="asg-kpi-value">{{ reviewPendingCount() }}</span>
           </div>
           <span class="asg-kpi-icon icon-review"><i class="pi pi-clock"></i></span>
@@ -106,7 +106,7 @@ import { SelectModule } from 'primeng/select';
           (click)="toggleStatusCard('COMPLETED')"
         >
           <div>
-            <span class="asg-kpi-label">Completed (Page)</span>
+            <span class="asg-kpi-label">Completed</span>
             <span class="asg-kpi-value">{{ completedCount() }}</span>
           </div>
           <span class="asg-kpi-icon icon-completed"><i class="pi pi-check"></i></span>
@@ -589,15 +589,12 @@ export class AssignmentsComponent implements OnInit {
   // Status filter
   selectedStatusFilter = signal<string | null>(null);
 
-  // KPI counts for current page view
-  overdueCount = computed(() => this.assignments().filter((a: any) => a.status?.toUpperCase() === 'OVERDUE').length);
-  inProgressCount = computed(() => this.assignments().filter((a: any) => a.status?.toUpperCase() === 'IN_PROGRESS').length);
-  reviewPendingCount = computed(() =>
-    this.assignments().filter((a: any) =>
-      ['REVIEW_PENDING', 'TIMELINE_REVIEW', 'ESCALATED_TO_CCO'].includes(a.status?.toUpperCase())
-    ).length
-  );
-  completedCount = computed(() => this.assignments().filter((a: any) => a.status?.toUpperCase() === 'COMPLETED').length);
+  // True total KPI counts across all matching records (not just the current page)
+  kpiTotalCount = signal<number>(0);
+  overdueCount = signal<number>(0);
+  inProgressCount = signal<number>(0);
+  reviewPendingCount = signal<number>(0);
+  completedCount = signal<number>(0);
   statusFilterOptions = [
     { label: 'Pending Timeline', value: 'Pending_Timeline' },
     { label: 'Timeline Review', value: 'Timeline_Review' },
@@ -1010,8 +1007,7 @@ export class AssignmentsComponent implements OnInit {
       limit: 1000,
     };
     if (this.searchQuery) params.search = this.searchQuery;
-    const status = this.selectedStatusFilter();
-    if (status && !this.selectedSubDeptFilter()) params.status = status;
+    // Note: status filtering is applied client-side after computing true KPI totals across all records
     const frequency = this.selectedFrequencyFilter();
     if (frequency) params.frequency = frequency;
     const type = this.selectedTaskSetTypeFilter();
@@ -1277,6 +1273,29 @@ export class AssignmentsComponent implements OnInit {
           } else if (activeType === 'REGULAR' || activeType === 'CIRCULAR_BASED') {
             data = data.filter((r: any) => (r.task_set_type || r.type || '').toUpperCase() !== 'INTERNAL');
           }
+
+          // Compute accurate KPI counts across ALL matching rows before filtering by status card
+          let kpiOverdue = 0;
+          let kpiInProgress = 0;
+          let kpiReview = 0;
+          let kpiCompleted = 0;
+          for (const r of data) {
+            const rowStatus = String(r.status || '').toUpperCase();
+            if (rowStatus === 'COMPLETED') {
+              kpiCompleted++;
+            } else if (r.is_overdue || rowStatus === 'OVERDUE') {
+              kpiOverdue++;
+            } else if (['REVIEW_PENDING', 'TIMELINE_REVIEW', 'ESCALATED_TO_CCO'].includes(rowStatus)) {
+              kpiReview++;
+            } else if (rowStatus === 'IN_PROGRESS' || rowStatus === 'IN PROGRESS') {
+              kpiInProgress++;
+            }
+          }
+          this.kpiTotalCount.set(data.length);
+          this.overdueCount.set(kpiOverdue);
+          this.inProgressCount.set(kpiInProgress);
+          this.reviewPendingCount.set(kpiReview);
+          this.completedCount.set(kpiCompleted);
 
           // 5. Filter by status if selected in dropdown or query params
           const activeStatus = this.selectedStatusFilter();

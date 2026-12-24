@@ -192,6 +192,14 @@ export class NewCircularPopupComponent implements OnInit {
     return 'Other Authority';
   }
 
+  private formatKeyDate(date: Date | null): string {
+    if (!date) return 'none';
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
   private buildPopupItems(docs: ComplianceDocument[], circulars: Circular[], taskSets: any[]): CircularPopupItem[] {
     const today = this.startOfDay(new Date());
     const understoodKeys = this.getUnderstoodKeys();
@@ -220,14 +228,15 @@ export class NewCircularPopupComponent implements OnInit {
       if (doc.status && doc.status.toUpperCase() === 'INACTIVE') continue;
       if (!this.isDocumentVisibleToCurrentUser(doc)) continue;
 
-      const key = `doc_${doc.id}`;
-      if (understoodKeys.has(key)) continue;
-
       const linkedTaskSet = doc.task_set_id ? taskSetById.get(Number(doc.task_set_id)) : null;
 
       const issuedDate = this.parseDateOnly(doc.issue_date || doc.start_date || doc.created_at);
       const createdDate = this.parseDateOnly(doc.created_at);
       const endDate = this.parseDateOnly(doc.end_date || linkedTaskSet?.end_date || linkedTaskSet?.default_due_date);
+
+      // Include issue & end dates in key so changing a date re-triggers the popup even after "I Understand"
+      const key = `doc_${doc.id}_${this.formatKeyDate(issuedDate)}_${this.formatKeyDate(endDate)}`;
+      if (understoodKeys.has(key)) continue;
 
       const daysAgo = issuedDate ? Math.max(0, this.diffDays(today, issuedDate)) : null;
       const createdDaysAgo = createdDate ? Math.max(0, this.diffDays(today, createdDate)) : null;
@@ -263,9 +272,6 @@ export class NewCircularPopupComponent implements OnInit {
       const rawAny = circ as any;
       if (rawAny.is_active === false || rawAny.is_active === 0) continue;
 
-      const key = `circ_${circ.id}`;
-      if (understoodKeys.has(key)) continue;
-
       const linkedSets = taskSetsByCircularId.get(Number(circ.id)) || [];
 
       const issuedDate = this.parseDateOnly(circ.published_date || rawAny.created_at);
@@ -280,6 +286,10 @@ export class NewCircularPopupComponent implements OnInit {
           .sort((a, b) => a.getTime() - b.getTime());
         resolvedEndDate = candidateDates[0] || null;
       }
+
+      // Include published & end dates in key so changing a date re-triggers the popup even after "I Understand"
+      const key = `circ_${circ.id}_${this.formatKeyDate(issuedDate)}_${this.formatKeyDate(resolvedEndDate)}`;
+      if (understoodKeys.has(key)) continue;
 
       const daysAgo = issuedDate ? Math.max(0, this.diffDays(today, issuedDate)) : null;
       const createdDaysAgo = createdDate ? Math.max(0, this.diffDays(today, createdDate)) : null;

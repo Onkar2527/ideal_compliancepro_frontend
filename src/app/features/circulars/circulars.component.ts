@@ -172,6 +172,55 @@ export class CircularsComponent implements OnInit, OnDestroy {
   amendmentChainData = signal<{ original: Circular | null, amendments: any[], isOriginal: boolean } | null>(null);
   modalCircular = signal<any | null>(null);
 
+  // ── Circular Overview Drawer (Tasks, Task Sets, Amendments & AI) ───────────
+  showOverviewDrawer = signal<boolean>(false);
+  overviewTab = signal<'tasks' | 'tasksets' | 'amendments' | 'ai'>('tasks');
+  overviewCircularRow = signal<any | null>(null);
+  editLoading = signal<boolean>(false);
+  editTasks = signal<any[]>([]);
+  editTaskSets = signal<any[]>([]);
+  editAmendmentChain = signal<{ original: Circular | null; amendments: any[]; isOriginal: boolean } | null>(null);
+  editAiMessages = signal<{ role: 'user' | 'ai'; content: string }[]>([]);
+  editAiInput = signal<string>('');
+  editAiTyping = signal<boolean>(false);
+  approvingTaskId = signal<number | null>(null);
+  approvingAllOverviewTasks = signal<boolean>(false);
+  expandedTaskSetId = signal<number | null>(null);
+  expandedTaskSetTasks = signal<any[]>([]);
+  expandedTaskSetLoading = signal<boolean>(false);
+
+  editApprovedTasksCount = computed(() => this.editTasks().filter((t: any) => !!t.is_approved).length);
+  editPendingTasksCount = computed(() => this.editTasks().filter((t: any) => !t.is_approved).length);
+  editOverallCompliancePct = computed(() => {
+    const sets = this.editTaskSets();
+    const total = sets.reduce((sum: number, s: any) => sum + (Number(s.total_tasks) || 0), 0);
+    const done = sets.reduce((sum: number, s: any) => sum + (Number(s.completed_tasks) || 0), 0);
+    if (total > 0) return Math.round((done / total) * 100);
+    const taskCount = this.editTasks().length;
+    if (taskCount > 0) return Math.round((this.editApprovedTasksCount() / taskCount) * 100);
+    return 0;
+  });
+  editComplianceLabel = computed(() => {
+    const sets = this.editTaskSets();
+    const total = sets.reduce((sum: number, s: any) => sum + (Number(s.total_tasks) || 0), 0);
+    return total > 0 ? 'Task Set Compliance' : 'Task Approval Rate';
+  });
+  editAmendmentsCount = computed(() => {
+    const chain = this.editAmendmentChain();
+    return chain?.amendments?.length || 0;
+  });
+
+  private readonly freqNameMap: Record<string, string> = {
+    '0': 'Daily',
+    '7': 'Weekly',
+    '1': 'Fortnight',
+    '2': 'Monthly',
+    '3': 'Quarterly',
+    '4': 'Semi-Annually',
+    '5': 'Yearly',
+    '6': '1 Time Use'
+  };
+
   prioritySeverity(priority: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
     switch (priority?.toLowerCase()) {
       case 'critical': return 'danger';
@@ -293,61 +342,12 @@ export class CircularsComponent implements OnInit, OnDestroy {
       command: (row) => this.openEditModal(row)
     },
     {
-      label: 'Tasks',
-      icon: 'pi pi-list',
-      disabled: (row) => row?.ai_processing_status === 'QUEUED' || row?.ai_processing_status === 'PROCESSING',
-      command: (row) => this.viewTasks(row.id)
-    },
-    {
-      label: 'Task Set Master',
-      icon: 'pi pi-list-check',
-      styleClass: 'text-green-600',
-      visible: () => {
-        const user = this.auth.currentUser();
-        const role = String(user?.role || '').toLowerCase();
-        return role !== 'cco' || this.api.canCcoAccessTaskSets();
-      },
-      command: (row) => this.router.navigate(['/task-sets'], { queryParams: { circular_id: row.id, parent_page: this.page, parent_limit: this.limit } })
-    },
-    {
-      label: 'Ask AI',
-      icon: 'pi pi-comment',
-      styleClass: 'text-purple-700',
-      disabled: (row) => row?.ai_processing_status === 'QUEUED' || row?.ai_processing_status === 'PROCESSING',
-      command: (row) => this.router.navigate(['/circulars', row.id, 'chat'])
-    },
-    {
-      label: 'Amendment Chain',
-      icon: 'pi pi-link',
+      label: 'View Overview (Tasks, Task Sets, Amendments & AI)',
+      icon: 'pi pi-eye',
       styleClass: 'text-teal-600',
-      visible: (row) => String(row?.circular_nature || '').toUpperCase().includes('AMEND'),
-      command: (row) => this.openAmendmentChainModal(row)
-    },
-    // {
-    //   label: 'View Logs',
-    //   icon: 'pi pi-server',
-    //   styleClass: 'text-blue-600',
-    //   command: (row) => this.openLogsModal(row)
-    // },
-    // {
-    //   label: (row: any) => row?.is_applicable ? 'Mark Not Applicable' : 'Mark Applicable',
-    //   icon: (row: any) => row?.is_applicable ? 'pi pi-times-circle' : 'pi pi-check-circle',
-    //   styleClass: 'text-orange-500',
-    //   command: (row) => this.toggleCircularFlag(row, 'is_applicable')
-    // },
-    // {
-    //   label: (row: any) => row?.is_active ? 'Deactivate' : 'Activate',
-    //   icon: (row: any) => row?.is_active ? 'pi pi-ban' : 'pi pi-play-circle',
-    //   styleClass: 'text-indigo-500',
-    //   command: (row) => this.toggleCircularFlag(row, 'is_active')
-    // },
-    // {
-    //   label: 'Delete',
-    //   icon: 'pi pi-trash',
-    //   styleClass: 'text-red-500',
-    //   disabled: (row) => row?.ai_processing_status === 'QUEUED' || row?.ai_processing_status === 'PROCESSING',
-    //   command: (row) => this.confirmDelete(row)
-    // }
+      disabled: (row) => row?.ai_processing_status === 'QUEUED' || row?.ai_processing_status === 'PROCESSING',
+      command: (row) => this.openCircularOverview(row)
+    }
   ];
 
   highlightedCircularId = signal<number | null>(null);
@@ -628,6 +628,9 @@ export class CircularsComponent implements OnInit, OnDestroy {
                 }
               }, 300);
             }
+
+            // Reopen the exact Circular Overview drawer & tab when returning from Full AI Chat / Task Master / Task Sets
+            this.restorePendingOverview();
           };
 
           if (uncachedAmendments.length === 0) {
@@ -789,6 +792,357 @@ export class CircularsComponent implements OnInit, OnDestroy {
     this.selectedCircularFiles.set([]);
     this.processingState.set('idle');
     this.processingMessage.set('');
+  }
+
+  openCircularOverview(row: any) {
+    this.overviewCircularRow.set(row);
+    this.overviewTab.set('tasks');
+    this.showOverviewDrawer.set(true);
+    this.loadCircular360Details(Number(row.id));
+  }
+
+  closeOverviewDrawer() {
+    this.showOverviewDrawer.set(false);
+    this.overviewCircularRow.set(null);
+  }
+
+  editFromOverview() {
+    const row = this.overviewCircularRow();
+    if (!row) return;
+    this.closeOverviewDrawer();
+    this.openEditModal(row);
+  }
+
+  private loadCircular360Details(circularId: number) {
+    this.editLoading.set(true);
+    this.editTasks.set([]);
+    this.editTaskSets.set([]);
+    this.editAmendmentChain.set(null);
+    this.editAiMessages.set([
+      {
+        role: 'ai',
+        content: 'Ask me anything about this circular — compliance requirements, key deadlines, penalties, or summary points.'
+      }
+    ]);
+    this.editAiInput.set('');
+    this.editAiTyping.set(false);
+
+    forkJoin({
+      tasks: this.api.getCircularTasks(circularId).pipe(catchError(() => of([]))),
+      taskSets: this.api.getTaskSets().pipe(catchError(() => of([]))),
+      assignmentsRes: this.http.get<any>(`${this.config.apiUrl}/assignments?limit=1000`).pipe(catchError(() => of({ data: [] }))),
+      chain: this.api.getAmendmentChain(circularId).pipe(catchError(() => of(null))),
+      branches: this.api.getBranches().pipe(catchError(() => of([])))
+    }).subscribe({
+      next: ({ tasks, taskSets, assignmentsRes, chain, branches }) => {
+        if (Array.isArray(branches) && branches.length > 0) {
+          this.overviewBranches = branches;
+        }
+        const taskList = Array.isArray(tasks) ? tasks : [];
+        this.editTasks.set(taskList);
+        this.editAmendmentChain.set(chain);
+
+        const taskIdSet = new Set(taskList.map((t: any) => Number(t.id)));
+        const allAssignments = Array.isArray(assignmentsRes?.data)
+          ? assignmentsRes.data
+          : (Array.isArray(assignmentsRes) ? assignmentsRes : []);
+
+        const allSets = Array.isArray(taskSets) ? taskSets : [];
+        const matchedSets = allSets.filter((ts: any) => {
+          if (Number(ts.circular_id) === circularId || Number(ts.circularId) === circularId) return true;
+          if (Array.isArray(ts.circular_ids) && ts.circular_ids.map(Number).includes(circularId)) return true;
+          if (Array.isArray(ts.tasks) && ts.tasks.some((t: any) => taskIdSet.has(Number(t.id || t.task_id)))) return true;
+          return false;
+        });
+
+        const enrichedSets = matchedSets.map((ts: any) => {
+          const linkedAsgs = allAssignments.filter((a: any) => Number(a.task_set_id) === Number(ts.id));
+          const totalTasks = linkedAsgs.reduce((s: number, a: any) => s + (parseInt(a.total_tasks, 10) || 0), 0);
+          const completedTasks = linkedAsgs.reduce((s: number, a: any) => s + (parseInt(a.completed_tasks, 10) || 0), 0);
+          const compliancePct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+          const branchNames = Array.from(new Set(linkedAsgs.map((a: any) => a.branch_name).filter(Boolean)));
+          const freqRaw = String(ts.frequency ?? '').trim();
+          const freqLabel = this.freqNameMap[freqRaw] || freqRaw || '—';
+
+          return {
+            ...ts,
+            frequency_label: freqLabel,
+            created_by_label: ts.created_by_name || ts.created_by_username || ts.creator_name || null,
+            assignment_count: linkedAsgs.length,
+            assignments: linkedAsgs,
+            branch_names: branchNames,
+            total_tasks: totalTasks,
+            completed_tasks: completedTasks,
+            compliance_pct: compliancePct
+          };
+        });
+
+        this.editTaskSets.set(enrichedSets);
+        this.expandedTaskSetId.set(null);
+        this.expandedTaskSetTasks.set([]);
+        this.editLoading.set(false);
+      },
+      error: () => {
+        this.editLoading.set(false);
+      }
+    });
+  }
+
+  sendEditAiMessage(event?: Event) {
+    if (event) event.preventDefault();
+    const circId = this.overviewCircularRow()?.id;
+    const question = this.editAiInput().trim();
+    if (!circId || !question || this.editAiTyping()) return;
+
+    this.editAiMessages.update(msgs => [...msgs, { role: 'user', content: question }]);
+    this.editAiInput.set('');
+    this.editAiTyping.set(true);
+
+    this.http.post<any>(`${this.config.apiUrl}/circulars/${circId}/chat`, { question }).subscribe({
+      next: (res) => {
+        const answer = res?.answer || res?.response || res?.message || 'No response received from AI.';
+        this.editAiMessages.update(msgs => [...msgs, { role: 'ai', content: String(answer) }]);
+        this.editAiTyping.set(false);
+      },
+      error: (err) => {
+        const msg = err?.error?.message || 'AI service is currently unavailable. Please try again.';
+        this.editAiMessages.update(msgs => [...msgs, { role: 'ai', content: `Error: ${msg}` }]);
+        this.editAiTyping.set(false);
+      }
+    });
+  }
+
+  private saveOverviewReturnState(tab?: 'tasks' | 'tasksets' | 'amendments' | 'ai') {
+    const circId = this.overviewCircularRow()?.id;
+    if (!circId || typeof sessionStorage === 'undefined') return;
+    try {
+      sessionStorage.setItem(
+        'reopen_circular_overview',
+        JSON.stringify({
+          circularId: Number(circId),
+          tab: tab || this.overviewTab()
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  private restorePendingOverview() {
+    if (typeof sessionStorage === 'undefined') return;
+    const raw = sessionStorage.getItem('reopen_circular_overview');
+    if (!raw) return;
+    sessionStorage.removeItem('reopen_circular_overview');
+    try {
+      const parsed = JSON.parse(raw);
+      const targetId = Number(parsed?.circularId);
+      const targetTab = (parsed?.tab || 'tasks') as 'tasks' | 'tasksets' | 'amendments' | 'ai';
+      if (!targetId) return;
+
+      const matched = this.allGroupedCirculars.find((c: any) => Number(c.id) === targetId);
+      if (matched) {
+        this.overviewCircularRow.set(matched);
+        this.overviewTab.set(targetTab);
+        this.showOverviewDrawer.set(true);
+        this.loadCircular360Details(targetId);
+      }
+    } catch {
+      // ignore parse errors
+    }
+  }
+
+  private overviewBranches: any[] = [];
+
+  private resolveSubDeptName(task: any): string | null {
+    if (task?.sub_dept_name && String(task.sub_dept_name).trim()) {
+      return String(task.sub_dept_name).trim();
+    }
+    const subId = task?.sub_dept_id ?? task?.subDeptId;
+    if (subId !== null && subId !== undefined && subId !== '') {
+      const list = this.overviewBranches.length > 0 ? this.overviewBranches : this.api.getCachedBranches();
+      const matched = (list || []).find((b: any) => Number(b.id) === Number(subId));
+      if (matched?.name) return String(matched.name).trim();
+    }
+    return null;
+  }
+
+  toggleTaskSetExpand(ts: any) {
+    const tsId = Number(ts?.id);
+    if (!tsId) return;
+    if (this.expandedTaskSetId() === tsId) {
+      this.expandedTaskSetId.set(null);
+      this.expandedTaskSetTasks.set([]);
+      return;
+    }
+
+    this.expandedTaskSetId.set(tsId);
+    this.expandedTaskSetTasks.set([]);
+    this.expandedTaskSetLoading.set(true);
+
+    const linkedAsgs: any[] = Array.isArray(ts.assignments) ? ts.assignments : [];
+
+    if (linkedAsgs.length === 0) {
+      const baseTasks = Array.isArray(ts.tasks) ? ts.tasks : [];
+      this.expandedTaskSetTasks.set(
+        baseTasks.map((t: any) => ({
+          id: t.id || t.task_id,
+          description: t.description || t.task_description || 'Task',
+          branch_name: null,
+          sub_dept_name: this.resolveSubDeptName(t),
+          status_label: 'Not Assigned',
+          status_class: 'ts-st-pending',
+          status_icon: 'pi-clock',
+          is_completed: false
+        }))
+      );
+      this.expandedTaskSetLoading.set(false);
+      return;
+    }
+
+    const calls = linkedAsgs.map((a: any) =>
+      this.api.getAssignmentTasks(Number(a.id)).pipe(
+        catchError(() => of([]))
+      )
+    );
+
+    forkJoin(calls).subscribe({
+      next: (results) => {
+        const rows: any[] = [];
+        results.forEach((taskList, idx) => {
+          const asg = linkedAsgs[idx];
+          const branchName = asg?.branch_name || null;
+          (Array.isArray(taskList) ? taskList : []).forEach((t: any) => {
+            const rev = String(t.review_status || '').toUpperCase();
+            const comp = String(t.compliance_status || '').toUpperCase();
+            const st = String(t.status || '').toUpperCase();
+            const subDeptName = this.resolveSubDeptName(t);
+
+            let statusLabel = 'Pending';
+            let statusClass = 'ts-st-pending';
+            let statusIcon = 'pi-clock';
+            let isCompleted = false;
+
+            if (rev === 'APPROVED' || st === 'COMPLETED' || (comp === 'COMPLIED' && rev !== 'NEEDS_REDO' && rev !== 'REJECTED')) {
+              statusLabel = 'Completed';
+              statusClass = 'ts-st-done';
+              statusIcon = 'pi-check-circle';
+              isCompleted = true;
+            } else if (rev === 'NEEDS_REDO' || rev === 'REJECTED' || comp === 'NOT_COMPLIED') {
+              statusLabel = 'Needs Redo';
+              statusClass = 'ts-st-redo';
+              statusIcon = 'pi-times-circle';
+            } else if (rev === 'IN_REVIEW' || rev === 'REVIEW_PENDING' || st === 'REVIEW_PENDING') {
+              statusLabel = 'In Review';
+              statusClass = 'ts-st-review';
+              statusIcon = 'pi-eye';
+            }
+
+            rows.push({
+              id: t.id || t.assignment_task_id || t.task_id,
+              description: t.description || t.task_description || 'Task',
+              branch_name: branchName,
+              sub_dept_name: subDeptName,
+              status_label: statusLabel,
+              status_class: statusClass,
+              status_icon: statusIcon,
+              is_completed: isCompleted
+            });
+          });
+        });
+
+        this.expandedTaskSetTasks.set(rows);
+        this.expandedTaskSetLoading.set(false);
+      },
+      error: () => {
+        this.expandedTaskSetLoading.set(false);
+      }
+    });
+  }
+
+  approveOverviewTask(task: any) {
+    if (!task?.id || task.is_approved || this.approvingTaskId() === Number(task.id)) return;
+    const taskId = Number(task.id);
+    this.approvingTaskId.set(taskId);
+    this.api.approveTask(taskId).subscribe({
+      next: () => {
+        this.editTasks.update((list) =>
+          list.map((t: any) => (Number(t.id) === taskId ? { ...t, is_approved: true, status: 'Approved' } : t))
+        );
+        this.approvingTaskId.set(null);
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Approved',
+          detail: 'Task approved successfully',
+          life: 2500
+        });
+      },
+      error: (err) => {
+        this.approvingTaskId.set(null);
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: err?.error?.message || 'Failed to approve task'
+        });
+      }
+    });
+  }
+
+  approveAllOverviewTasks() {
+    const circId = this.overviewCircularRow()?.id;
+    if (!circId || this.editPendingTasksCount() === 0 || this.approvingAllOverviewTasks()) return;
+    this.approvingAllOverviewTasks.set(true);
+    this.api.approveAllTasks(Number(circId)).subscribe({
+      next: (res: any) => {
+        const count = res?.count ?? this.editPendingTasksCount();
+        this.editTasks.update((list) =>
+          list.map((t: any) => ({ ...t, is_approved: true, status: 'Approved' }))
+        );
+        this.approvingAllOverviewTasks.set(false);
+        this.messageService.add({
+          severity: 'success',
+          summary: 'All Approved',
+          detail: `Successfully approved ${count} pending ${count === 1 ? 'task' : 'tasks'}!`,
+          life: 3000
+        });
+      },
+      error: (err) => {
+        this.approvingAllOverviewTasks.set(false);
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: err?.error?.message || 'Failed to approve pending tasks'
+        });
+      }
+    });
+  }
+
+  sendQuickAiPrompt(prompt: string) {
+    this.editAiInput.set(prompt);
+    this.sendEditAiMessage();
+  }
+
+  openTasksFromOverview(circularId?: number) {
+    const circId = circularId ?? this.overviewCircularRow()?.id;
+    if (!circId) return;
+    this.saveOverviewReturnState(this.overviewTab());
+    this.closeOverviewDrawer();
+    this.viewTasks(Number(circId));
+  }
+
+  openFullAiChat() {
+    const circId = this.overviewCircularRow()?.id;
+    if (!circId) return;
+    this.saveOverviewReturnState('ai');
+    this.closeOverviewDrawer();
+    this.router.navigate(['/circulars', circId, 'chat']);
+  }
+
+  goToTaskSetForCircular() {
+    const circId = this.overviewCircularRow()?.id;
+    if (!circId) return;
+    this.saveOverviewReturnState('tasksets');
+    this.closeOverviewDrawer();
+    this.router.navigate(['/task-sets'], { queryParams: { circular_id: circId, parent_page: this.page, parent_limit: this.limit } });
   }
 
   closeCircularDrawer() {

@@ -65,7 +65,7 @@
         (onRefresh)="loadData(true)"
         (onActionClick)="handleTableActionClick($event)"
         [tableStyle]="{ 'width': '100%' }"
-        [actionsWidth]="'10.5rem'"
+        [actionsWidth]="'7rem'"
     >
       <ng-container toolbar-actions>
         <div class="flex align-items-center gap-2">
@@ -116,7 +116,7 @@
     </app-table>
   </div>
 
-<!-- Circular Master Drawer -->
+<!-- Circular Master Drawer (Create / Edit Form Only) -->
 <p-drawer
   [visible]="showCircularDrawer()"
   (visibleChange)="showCircularDrawer.set($event)"
@@ -310,8 +310,6 @@
           </p-progressBar>
         </div>
       </section>
-
-
     </div>
   </ng-template>
 
@@ -319,6 +317,388 @@
     <div class="drawer-footer-row">
       <button pButton pRipple type="button" label="Cancel" icon="pi pi-times" class="p-button-outlined p-button-secondary" [disabled]="uploading()" (click)="closeCircularDrawer()"></button>
       <button pButton pRipple type="button" label="Save Circular" icon="pi pi-check" [loading]="uploading()" [disabled]="uploading()" (click)="onUpload($event)"></button>
+    </div>
+  </ng-template>
+</p-drawer>
+
+<!-- Circular 360° Overview Drawer (Separate Eye Icon) -->
+<p-drawer
+  [visible]="showOverviewDrawer()"
+  (visibleChange)="showOverviewDrawer.set($event)"
+  position="right"
+  [style]="{ width: '1180px', maxWidth: '96vw' }"
+  [modal]="true"
+  [dismissible]="true"
+  [showCloseIcon]="false"
+  styleClass="circular-drawer circular-360-drawer"
+  appendTo="body"
+>
+  <ng-template pTemplate="header">
+    <div class="drawer-header-row">
+      <div class="drawer-title-wrap">
+        <span class="drawer-title-icon">
+          <i class="pi pi-eye"></i>
+        </span>
+        <div>
+          <div class="text-900 font-semibold text-xl">Circular Overview</div>
+          <div class="text-600 text-sm mt-1">
+            {{ (overviewCircularRow()?.reference_no || 'No Ref') + ' • ' + (overviewCircularRow()?.authority_name || 'Regulatory Circular') }}
+          </div>
+        </div>
+      </div>
+      <div class="flex align-items-center gap-2">
+        <a
+          *ngIf="overviewCircularRow()?.pdf_url"
+          [href]="getFileUrl(overviewCircularRow()?.pdf_url)"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="c360-pdf-btn"
+        >
+          <i class="pi pi-file-pdf"></i> Open PDF
+        </a>
+        <button pButton pRipple type="button" icon="pi pi-pencil" label="Edit" class="p-button-outlined p-button-sm" (click)="editFromOverview()"></button>
+        <button pButton pRipple type="button" icon="pi pi-times" class="p-button-text p-button-rounded" (click)="closeOverviewDrawer()"></button>
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template pTemplate="content">
+    <div class="drawer-content-shell">
+      <!-- Executive Navy Hero Summary Banner (Matches App Topbar Brand) -->
+      <div *ngIf="overviewCircularRow() as row" class="c360-hero">
+        <div class="c360-hero-top">
+          <div class="c360-hero-chips">
+            <span class="c360-hero-chip" *ngIf="row.reference_no">
+              <i class="pi pi-hashtag"></i> {{ row.reference_no }}
+            </span>
+            <span class="c360-hero-chip" *ngIf="row.authority_name">
+              <i class="pi pi-shield"></i> {{ row.authority_name }}
+            </span>
+            <span class="c360-hero-chip" *ngIf="row.published_date">
+              <i class="pi pi-calendar"></i> {{ row.published_date | date:'dd MMM yyyy' }}
+            </span>
+            <span class="c360-hero-chip is-nature" *ngIf="row.circular_nature">
+              {{ row.circular_nature | uppercase }}
+            </span>
+          </div>
+          <span class="c360-hero-status" [class.is-done]="row.ai_processing_status === 'COMPLETED'">
+            <i class="pi" [ngClass]="row.ai_processing_status === 'COMPLETED' ? 'pi-check-circle' : 'pi-clock'"></i>
+            {{ (row.ai_processing_status || 'Active') | titlecase }}
+          </span>
+        </div>
+        <h4 class="c360-hero-title">{{ row.title }}</h4>
+        <div class="c360-hero-progress">
+          <div class="c360-hero-progress-meta">
+            <span>{{ editComplianceLabel() }}</span>
+            <strong>{{ editOverallCompliancePct() }}%</strong>
+          </div>
+          <div class="c360-hero-track">
+            <div class="c360-hero-fill" [class.is-done]="editOverallCompliancePct() >= 100" [style.width.%]="editOverallCompliancePct()"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Summary Strip -->
+      <div class="c360-kpi-strip c360-kpi-modern">
+        <button type="button" class="c360-kpi c360-kpi-btn kpi-blue" [class.is-active]="overviewTab() === 'tasks'" (click)="overviewTab.set('tasks')">
+          <div class="c360-kpi-body">
+            <span class="c360-kpi-label">Generated Tasks</span>
+            <span class="c360-kpi-val">{{ editTasks().length }}</span>
+            <span class="c360-kpi-sub">{{ editApprovedTasksCount() }} approved &bull; {{ editPendingTasksCount() }} pending</span>
+          </div>
+          <span class="c360-kpi-icon icon-blue"><i class="pi pi-list"></i></span>
+        </button>
+
+        <button type="button" class="c360-kpi c360-kpi-btn kpi-teal" [class.is-active]="overviewTab() === 'tasksets'" (click)="overviewTab.set('tasksets')">
+          <div class="c360-kpi-body">
+            <span class="c360-kpi-label">Linked Task Sets</span>
+            <span class="c360-kpi-val">{{ editTaskSets().length }}</span>
+            <span class="c360-kpi-sub">Completion by set</span>
+          </div>
+          <span class="c360-kpi-icon icon-teal"><i class="pi pi-list-check"></i></span>
+        </button>
+
+        <button type="button" class="c360-kpi c360-kpi-btn kpi-purple" [class.is-active]="overviewTab() === 'amendments'" (click)="overviewTab.set('amendments')">
+          <div class="c360-kpi-body">
+            <span class="c360-kpi-label">Amendments</span>
+            <span class="c360-kpi-val">{{ editAmendmentsCount() }}</span>
+            <span class="c360-kpi-sub">Related circular chain</span>
+          </div>
+          <span class="c360-kpi-icon icon-purple"><i class="pi pi-link"></i></span>
+        </button>
+
+        <button type="button" class="c360-kpi c360-kpi-btn kpi-indigo" [class.is-active]="overviewTab() === 'ai'" (click)="overviewTab.set('ai')">
+          <div class="c360-kpi-body">
+            <span class="c360-kpi-label">AI Assistant</span>
+            <span class="c360-kpi-val" style="font-size: 1rem;">Ask AI</span>
+            <span class="c360-kpi-sub">Instant Q&amp;A &amp; summary</span>
+          </div>
+          <span class="c360-kpi-icon icon-indigo"><i class="pi pi-sparkles"></i></span>
+        </button>
+      </div>
+
+      <!-- Segmented Modern Tab Bar -->
+      <div class="c360-tabs c360-tabs-segmented">
+        <button type="button" class="c360-tab" [class.is-active]="overviewTab() === 'tasks'" (click)="overviewTab.set('tasks')">
+          <i class="pi pi-list"></i> Generated Tasks <span class="c360-tab-count">{{ editTasks().length }}</span>
+        </button>
+        <button type="button" class="c360-tab" [class.is-active]="overviewTab() === 'tasksets'" (click)="overviewTab.set('tasksets')">
+          <i class="pi pi-list-check"></i> Task Sets &amp; % <span class="c360-tab-count">{{ editTaskSets().length }}</span>
+        </button>
+        <button type="button" class="c360-tab" [class.is-active]="overviewTab() === 'amendments'" (click)="overviewTab.set('amendments')">
+          <i class="pi pi-link"></i> Amendments <span class="c360-tab-count">{{ editAmendmentsCount() }}</span>
+        </button>
+        <button type="button" class="c360-tab c360-tab-ai" [class.is-active]="overviewTab() === 'ai'" (click)="overviewTab.set('ai')">
+          <i class="pi pi-sparkles"></i> Ask AI
+        </button>
+      </div>
+
+      <!-- TAB 1: Generated Tasks -->
+      <div *ngIf="overviewTab() === 'tasks'" class="c360-panel">
+        <div class="c360-panel-head">
+          <div>
+            <h6>Generated Tasks ({{ editTasks().length }})</h6>
+            <p>All compliance tasks extracted or created from this circular</p>
+          </div>
+          <div class="flex align-items-center gap-2 flex-wrap">
+            <button
+              *ngIf="editPendingTasksCount() > 0"
+              pButton
+              pRipple
+              type="button"
+              icon="pi pi-check-circle"
+              [label]="'Approve All (' + editPendingTasksCount() + ')'"
+              class="p-button-success p-button-sm"
+              [loading]="approvingAllOverviewTasks()"
+              [disabled]="approvingAllOverviewTasks()"
+              (click)="approveAllOverviewTasks()"
+            ></button>
+            <button pButton pRipple type="button" icon="pi pi-external-link" label="Open Task Master" class="p-button-outlined p-button-sm" (click)="openTasksFromOverview()"></button>
+          </div>
+        </div>
+
+        <div *ngIf="editLoading()" class="c360-loading"><i class="pi pi-spin pi-spinner"></i> Loading tasks...</div>
+        <div *ngIf="!editLoading() && editTasks().length === 0" class="c360-empty">
+          <i class="pi pi-inbox"></i> No tasks generated for this circular yet.
+        </div>
+
+        <div *ngIf="!editLoading() && editTasks().length > 0" class="c360-list c360-grid-2">
+          <div *ngFor="let t of editTasks(); let i = index" class="c360-task-card">
+            <div class="c360-task-top">
+              <span class="c360-idx">{{ i + 1 }}</span>
+              <span class="c360-task-desc">{{ t.description }}</span>
+              <div class="c360-task-status-col">
+                <span class="c360-status-badge" [class.is-approved]="t.is_approved">
+                  <i class="pi" [ngClass]="t.is_approved ? 'pi-check-circle' : 'pi-clock'"></i>
+                  {{ t.is_approved ? 'Approved' : 'Pending' }}
+                </span>
+                <button
+                  *ngIf="!t.is_approved"
+                  type="button"
+                  class="c360-approve-btn"
+                  [disabled]="approvingTaskId() === t.id || approvingAllOverviewTasks()"
+                  (click)="approveOverviewTask(t)"
+                >
+                  <i class="pi" [ngClass]="approvingTaskId() === t.id ? 'pi-spin pi-spinner' : 'pi-check'"></i>
+                  Approve
+                </button>
+              </div>
+            </div>
+            <div class="c360-chip-row" *ngIf="t.header_name || t.priority || t.risk_category">
+              <span *ngIf="t.header_name" class="c360-chip">{{ t.header_name }}</span>
+              <span *ngIf="t.priority" class="c360-chip c360-chip-blue">{{ t.priority }}</span>
+              <span *ngIf="t.risk_category" class="c360-chip c360-chip-amber">{{ t.risk_category }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Task Sets & Compliance % -->
+      <div *ngIf="overviewTab() === 'tasksets'" class="c360-panel">
+        <div class="c360-panel-head">
+          <div>
+            <h6>Linked Task Sets &amp; Compliance ({{ editTaskSets().length }})</h6>
+            <p>Task sets using this circular and their completion percentage</p>
+          </div>
+          <button pButton pRipple type="button" icon="pi pi-external-link" label="Open Task Set Master" class="p-button-outlined p-button-sm" (click)="goToTaskSetForCircular()"></button>
+        </div>
+
+        <div *ngIf="editLoading()" class="c360-loading"><i class="pi pi-spin pi-spinner"></i> Loading task sets...</div>
+        <div *ngIf="!editLoading() && editTaskSets().length === 0" class="c360-empty">
+          <i class="pi pi-list-check"></i> No task sets are linked to this circular yet.
+        </div>
+
+        <div *ngIf="!editLoading() && editTaskSets().length > 0" class="c360-list">
+          <div
+            *ngFor="let ts of editTaskSets()"
+            class="c360-ts-card c360-ts-clickable"
+            [class.is-expanded]="expandedTaskSetId() === ts.id"
+          >
+            <div class="c360-ts-header-click" (click)="toggleTaskSetExpand(ts)">
+              <div class="c360-ts-top">
+                <div>
+                  <div class="c360-ts-name">{{ ts.name }}</div>
+                  <div class="c360-chip-row">
+                    <span class="c360-chip c360-chip-blue">{{ ts.frequency_label }}</span>
+                    <span class="c360-chip">{{ ts.assignment_count }} {{ ts.assignment_count === 1 ? 'Branch' : 'Branches' }}</span>
+                    <span class="c360-chip" *ngIf="ts.total_tasks > 0">{{ ts.completed_tasks }} / {{ ts.total_tasks }} Tasks Done</span>
+                    <span class="c360-chip" *ngIf="ts.created_by_label"><i class="pi pi-user" style="font-size: 0.62rem;"></i> Created by: {{ ts.created_by_label }}</span>
+                  </div>
+                </div>
+                <div class="c360-ts-right">
+                  <div class="c360-ts-pct" [class.is-done]="ts.compliance_pct >= 100">
+                    {{ ts.compliance_pct }}%
+                  </div>
+                  <i class="pi c360-ts-chevron" [ngClass]="expandedTaskSetId() === ts.id ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+                </div>
+              </div>
+              <div class="c360-bar-track c360-bar-lg">
+                <div class="c360-bar-fill" [class.is-done]="ts.compliance_pct >= 100" [style.width.%]="ts.compliance_pct"></div>
+              </div>
+              <div class="c360-ts-footer-row">
+                <span *ngIf="ts.branch_names?.length > 0" class="c360-ts-branches">
+                  <i class="pi pi-building"></i> {{ ts.branch_names.join(', ') }}
+                </span>
+                <span class="c360-ts-hint">
+                  {{ expandedTaskSetId() === ts.id ? 'Hide individual tasks' : 'Click to view individual task status' }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Expanded Individual Tasks & Status List -->
+            <div *ngIf="expandedTaskSetId() === ts.id" class="c360-ts-tasks-panel">
+              <div *ngIf="expandedTaskSetLoading()" class="c360-loading">
+                <i class="pi pi-spin pi-spinner"></i> Loading tasks in this task set...
+              </div>
+              <div *ngIf="!expandedTaskSetLoading() && expandedTaskSetTasks().length === 0" class="c360-empty">
+                <i class="pi pi-inbox"></i> No individual tasks found for this task set.
+              </div>
+              <div *ngIf="!expandedTaskSetLoading() && expandedTaskSetTasks().length > 0" class="c360-ts-task-list">
+                <div *ngFor="let st of expandedTaskSetTasks(); let i = index" class="c360-ts-task-row" [class.is-done]="st.is_completed">
+                  <span class="c360-idx">{{ i + 1 }}</span>
+                  <div class="c360-ts-task-info">
+                    <span class="c360-ts-task-desc">{{ st.description }}</span>
+                    <div class="c360-ts-assign-row" *ngIf="st.branch_name || st.sub_dept_name">
+                      <span *ngIf="st.branch_name" class="c360-ts-task-branch">
+                        <i class="pi pi-building"></i> {{ st.branch_name }}
+                      </span>
+                      <span *ngIf="st.sub_dept_name" class="c360-ts-subdept-chip">
+                        <i class="pi pi-users"></i> Sub-Dept: {{ st.sub_dept_name }}
+                      </span>
+                    </div>
+                  </div>
+                  <span class="c360-ts-status-pill" [ngClass]="st.status_class">
+                    <i class="pi" [ngClass]="st.status_icon"></i> {{ st.status_label }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Related Amendments -->
+      <div *ngIf="overviewTab() === 'amendments'" class="c360-panel">
+        <div class="c360-panel-head">
+          <div>
+            <h6>Related Amendments &amp; Original Chain</h6>
+            <p>View the base circular and all amendments linked to it</p>
+          </div>
+        </div>
+
+        <div *ngIf="editLoading()" class="c360-loading"><i class="pi pi-spin pi-spinner"></i> Loading amendment chain...</div>
+
+        <ng-container *ngIf="!editLoading() && editAmendmentChain() as chain">
+          <div class="c360-list">
+            <div *ngIf="chain.original" class="c360-am-card is-original">
+              <div class="c360-am-top">
+                <span class="c360-chip">ORIGINAL</span>
+                <span class="c360-am-date"><i class="pi pi-calendar"></i> {{ chain.original.published_date | date:'dd MMM yyyy' }}</span>
+              </div>
+              <div class="c360-am-title">{{ chain.original.title }}</div>
+              <div class="c360-am-ref">Ref: {{ chain.original.reference_no || 'N/A' }}</div>
+              <div class="c360-am-actions">
+                <a *ngIf="chain.original.pdf_url" [href]="getFileUrl(chain.original.pdf_url)" target="_blank" class="c360-link"><i class="pi pi-file-pdf"></i> View PDF</a>
+                <button pButton pRipple type="button" label="View Tasks" icon="pi pi-list" class="p-button-text p-button-sm" (click)="openTasksFromOverview(chain.original.id)"></button>
+              </div>
+            </div>
+
+            <div *ngFor="let am of chain.amendments; let i = index" class="c360-am-card is-amend">
+              <div class="c360-am-top">
+                <span class="c360-chip c360-chip-blue">AMENDMENT {{ i + 1 }}</span>
+                <span class="c360-am-date"><i class="pi pi-calendar"></i> {{ am.published_date | date:'dd MMM yyyy' }}</span>
+              </div>
+              <div class="c360-am-title">{{ am.title }}</div>
+              <div class="c360-am-ref">Ref: {{ am.reference_no || 'N/A' }}</div>
+              <div *ngIf="am.amendment_notes" class="c360-am-notes">
+                <strong>Notes:</strong> {{ am.amendment_notes }}
+              </div>
+              <div class="c360-am-actions">
+                <a *ngIf="am.pdf_url" [href]="getFileUrl(am.pdf_url)" target="_blank" class="c360-link"><i class="pi pi-file-pdf"></i> View PDF</a>
+                <button pButton pRipple type="button" label="View Tasks" icon="pi pi-list" class="p-button-text p-button-sm" (click)="openTasksFromOverview(am.id)"></button>
+              </div>
+            </div>
+
+            <div *ngIf="!chain.amendments.length" class="c360-empty">
+              <i class="pi pi-info-circle"></i> No amendments are linked to this circular.
+            </div>
+          </div>
+        </ng-container>
+      </div>
+
+      <!-- TAB 4: Embedded Ask AI -->
+      <div *ngIf="overviewTab() === 'ai'" class="c360-panel c360-ai-panel">
+        <div class="c360-panel-head">
+          <div>
+            <h6>Ask AI About This Circular</h6>
+            <p>Instant compliance answers powered by your configured AI model</p>
+          </div>
+          <button pButton pRipple type="button" icon="pi pi-arrows-alt" label="Open Full AI View" class="p-button-sm" (click)="openFullAiChat()"></button>
+        </div>
+
+        <div class="c360-ai-prompts">
+          <button type="button" class="c360-prompt-chip" (click)="sendQuickAiPrompt('Summarize this circular in key bullet points')">
+            <i class="pi pi-sparkles"></i> Summarize circular
+          </button>
+          <button type="button" class="c360-prompt-chip" (click)="sendQuickAiPrompt('What are the key compliance deadlines and timelines?')">
+            <i class="pi pi-clock"></i> Key deadlines
+          </button>
+          <button type="button" class="c360-prompt-chip" (click)="sendQuickAiPrompt('What action items are required for branches and departments?')">
+            <i class="pi pi-check-square"></i> Branch action items
+          </button>
+          <button type="button" class="c360-prompt-chip" (click)="sendQuickAiPrompt('Are there any penalties or non-compliance risks mentioned?')">
+            <i class="pi pi-exclamation-triangle"></i> Penalties &amp; risks
+          </button>
+        </div>
+
+        <div class="c360-ai-messages c360-ai-messages-lg">
+          <div *ngFor="let m of editAiMessages()" class="c360-ai-msg" [class.is-user]="m.role === 'user'">
+            <div class="c360-ai-bubble">{{ m.content }}</div>
+          </div>
+          <div *ngIf="editAiTyping()" class="c360-ai-typing">
+            <i class="pi pi-spin pi-spinner"></i> AI is thinking...
+          </div>
+        </div>
+
+        <form (submit)="sendEditAiMessage($event)" class="c360-ai-form">
+          <input
+            type="text"
+            pInputText
+            [ngModel]="editAiInput()"
+            (ngModelChange)="editAiInput.set($event)"
+            name="editAiInput"
+            placeholder="Ask about deadlines, tasks, penalties, or summary..."
+            class="flex-1"
+          />
+          <button pButton type="submit" icon="pi pi-send" label="Send" [disabled]="editAiTyping() || !editAiInput().trim()"></button>
+        </form>
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template pTemplate="footer">
+    <div class="drawer-footer-row">
+      <button pButton pRipple type="button" label="Close" icon="pi pi-times" class="p-button-outlined p-button-secondary" (click)="closeOverviewDrawer()"></button>
     </div>
   </ng-template>
 </p-drawer>
