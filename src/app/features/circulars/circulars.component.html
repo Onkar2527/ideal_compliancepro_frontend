@@ -347,6 +347,17 @@
         </div>
       </div>
       <div class="flex align-items-center gap-2">
+        <button
+          pButton
+          pRipple
+          type="button"
+          icon="pi pi-chart-bar"
+          label="Report"
+          class="p-button-outlined p-button-sm c360-report-btn"
+          (click)="openCircularReport()"
+          pTooltip="Open Circular Compliance Report"
+          tooltipPosition="bottom"
+        ></button>
         <a
           *ngIf="overviewCircularRow()?.pdf_url"
           [href]="getFileUrl(overviewCircularRow()?.pdf_url)"
@@ -437,22 +448,6 @@
         </button>
       </div>
 
-      <!-- Segmented Modern Tab Bar -->
-      <div class="c360-tabs c360-tabs-segmented">
-        <button type="button" class="c360-tab" [class.is-active]="overviewTab() === 'tasks'" (click)="overviewTab.set('tasks')">
-          <i class="pi pi-list"></i> Generated Tasks <span class="c360-tab-count">{{ editTasks().length }}</span>
-        </button>
-        <button type="button" class="c360-tab" [class.is-active]="overviewTab() === 'tasksets'" (click)="overviewTab.set('tasksets')">
-          <i class="pi pi-list-check"></i> Task Sets &amp; % <span class="c360-tab-count">{{ editTaskSets().length }}</span>
-        </button>
-        <button type="button" class="c360-tab" [class.is-active]="overviewTab() === 'amendments'" (click)="overviewTab.set('amendments')">
-          <i class="pi pi-link"></i> Amendments <span class="c360-tab-count">{{ editAmendmentsCount() }}</span>
-        </button>
-        <button type="button" class="c360-tab c360-tab-ai" [class.is-active]="overviewTab() === 'ai'" (click)="overviewTab.set('ai')">
-          <i class="pi pi-sparkles"></i> Ask AI
-        </button>
-      </div>
-
       <!-- TAB 1: Generated Tasks -->
       <div *ngIf="overviewTab() === 'tasks'" class="c360-panel">
         <div class="c360-panel-head">
@@ -486,28 +481,42 @@
           <div *ngFor="let t of editTasks(); let i = index" class="c360-task-card">
             <div class="c360-task-top">
               <span class="c360-idx">{{ i + 1 }}</span>
-              <span class="c360-task-desc">{{ t.description }}</span>
+              <div class="c360-task-main">
+                <div class="c360-task-meta-top">
+                  <span class="c360-task-header-label" [class.is-empty]="!t.header_name">
+                    <i class="pi pi-tag"></i> {{ t.header_name || 'No Header' }}
+                  </span>
+                  <span *ngIf="t.priority" class="c360-chip c360-chip-priority" [ngClass]="'prio-' + (t.priority | lowercase)">
+                    {{ t.priority }}
+                  </span>
+                </div>
+                <span class="c360-task-desc">{{ t.description }}</span>
+              </div>
               <div class="c360-task-status-col">
-                <span class="c360-status-badge" [class.is-approved]="t.is_approved">
+                <span
+                  class="c360-icon-pill"
+                  [class.is-approved]="t.is_approved"
+                  [class.is-pending]="!t.is_approved"
+                  [pTooltip]="t.is_approved ? 'Approved' : 'Pending approval'"
+                  tooltipPosition="top"
+                >
                   <i class="pi" [ngClass]="t.is_approved ? 'pi-check-circle' : 'pi-clock'"></i>
-                  {{ t.is_approved ? 'Approved' : 'Pending' }}
                 </span>
                 <button
                   *ngIf="!t.is_approved"
                   type="button"
-                  class="c360-approve-btn"
+                  class="c360-icon-approve-btn"
                   [disabled]="approvingTaskId() === t.id || approvingAllOverviewTasks()"
+                  pTooltip="Approve task"
+                  tooltipPosition="top"
                   (click)="approveOverviewTask(t)"
                 >
                   <i class="pi" [ngClass]="approvingTaskId() === t.id ? 'pi-spin pi-spinner' : 'pi-check'"></i>
-                  Approve
                 </button>
               </div>
             </div>
-            <div class="c360-chip-row" *ngIf="t.header_name || t.priority || t.risk_category">
-              <span *ngIf="t.header_name" class="c360-chip">{{ t.header_name }}</span>
-              <span *ngIf="t.priority" class="c360-chip c360-chip-blue">{{ t.priority }}</span>
-              <span *ngIf="t.risk_category" class="c360-chip c360-chip-amber">{{ t.risk_category }}</span>
+            <div class="c360-chip-row" *ngIf="t.risk_category">
+              <span class="c360-chip c360-chip-amber">{{ t.risk_category }}</span>
             </div>
           </div>
         </div>
@@ -546,6 +555,17 @@
                   </div>
                 </div>
                 <div class="c360-ts-right">
+                  <button
+                    type="button"
+                    pButton
+                    pRipple
+                    icon="pi pi-envelope"
+                    label="Send Email"
+                    class="p-button-sm p-button-outlined c360-remind-btn"
+                    (click)="$event.stopPropagation(); openReminderEmailDialog(ts)"
+                    pTooltip="Send reminder email for pending points"
+                    tooltipPosition="top"
+                  ></button>
                   <div class="c360-ts-pct" [class.is-done]="ts.compliance_pct >= 100">
                     {{ ts.compliance_pct }}%
                   </div>
@@ -574,16 +594,64 @@
                 <i class="pi pi-inbox"></i> No individual tasks found for this task set.
               </div>
               <div *ngIf="!expandedTaskSetLoading() && expandedTaskSetTasks().length > 0" class="c360-ts-task-list">
-                <div *ngFor="let st of expandedTaskSetTasks(); let i = index" class="c360-ts-task-row" [class.is-done]="st.is_completed">
+                <!-- Combined Department & Cycle Filter Bar -->
+                <div
+                  *ngIf="expandedTaskSetBranchOptions().length > 1 || expandedTaskSetCycleOptions().length > 1"
+                  class="c360-ts-filter-bar"
+                >
+                  <!-- Department / Branch Filter Pills (left) -->
+                  <div *ngIf="expandedTaskSetBranchOptions().length > 1" class="c360-ts-branch-tabs">
+                    <span class="c360-ts-filter-label"><i class="pi pi-building"></i> Dept:</span>
+                    <button
+                      type="button"
+                      class="c360-ts-branch-pill"
+                      [class.is-active]="expandedTaskSetBranchFilter() === null"
+                      (click)="setExpandedTaskSetBranchFilter(null)"
+                    >
+                      All ({{ filteredExpandedTaskSetTasks().length }})
+                    </button>
+                    <button
+                      type="button"
+                      *ngFor="let b of expandedTaskSetBranchOptions()"
+                      class="c360-ts-branch-pill"
+                      [class.is-active]="expandedTaskSetBranchFilter() === b.name"
+                      (click)="setExpandedTaskSetBranchFilter(b.name)"
+                    >
+                      <i class="pi pi-building"></i> {{ b.name }}
+                      <span class="c360-ts-branch-count">{{ b.done }}/{{ b.total }}</span>
+                    </button>
+                  </div>
+
+                  <!-- Cycle Dropdown (right side) -->
+                  <div *ngIf="expandedTaskSetCycleOptions().length > 1" class="c360-ts-cycle-dropdown-wrap">
+                    <span class="c360-ts-filter-label"><i class="pi pi-calendar-clock"></i> Cycle:</span>
+                    <p-select
+                      [options]="expandedTaskSetCycleSelectOptions()"
+                      [ngModel]="expandedTaskSetCycleFilter()"
+                      (ngModelChange)="setExpandedTaskSetCycleFilter($event || null)"
+                      optionLabel="label"
+                      optionValue="value"
+                      placeholder="All Cycles"
+                      [showClear]="true"
+                      appendTo="body"
+                      styleClass="c360-ts-cycle-select"
+                    ></p-select>
+                  </div>
+                </div>
+
+                <div *ngFor="let st of filteredExpandedTaskSetTasks(); let i = index" class="c360-ts-task-row" [class.is-done]="st.is_completed">
                   <span class="c360-idx">{{ i + 1 }}</span>
                   <div class="c360-ts-task-info">
                     <span class="c360-ts-task-desc">{{ st.description }}</span>
-                    <div class="c360-ts-assign-row" *ngIf="st.branch_name || st.sub_dept_name">
+                    <div class="c360-ts-assign-row" *ngIf="st.branch_name || st.sub_dept_name || st.cycle_label">
                       <span *ngIf="st.branch_name" class="c360-ts-task-branch">
                         <i class="pi pi-building"></i> {{ st.branch_name }}
                       </span>
                       <span *ngIf="st.sub_dept_name" class="c360-ts-subdept-chip">
                         <i class="pi pi-users"></i> Sub-Dept: {{ st.sub_dept_name }}
+                      </span>
+                      <span *ngIf="st.cycle_label" class="c360-ts-cycle-chip">
+                        <i class="pi pi-calendar-clock"></i> {{ st.cycle_label }}
                       </span>
                     </div>
                   </div>
@@ -699,6 +767,298 @@
   <ng-template pTemplate="footer">
     <div class="drawer-footer-row">
       <button pButton pRipple type="button" label="Close" icon="pi pi-times" class="p-button-outlined p-button-secondary" (click)="closeOverviewDrawer()"></button>
+    </div>
+  </ng-template>
+</p-drawer>
+
+<!-- Send Reminder Email Dialog for Task Set Pending Points -->
+<p-dialog
+  header="Send Pending Points Reminder Email"
+  [visible]="showReminderDialog()"
+  (visibleChange)="showReminderDialog.set($event)"
+  [modal]="true"
+  [style]="{ width: '620px', maxWidth: '95vw' }"
+  [dismissableMask]="true"
+  appendTo="body"
+>
+  <div class="rem-dialog-body" *ngIf="reminderTaskSet() as rts">
+    <div class="rem-meta-banner">
+      <div class="rem-meta-title">{{ rts.name || rts.title }}</div>
+      <div class="rem-meta-sub">
+        <span><i class="pi pi-hashtag"></i> {{ overviewCircularRow()?.reference_no || 'N/A' }}</span>
+        <span class="rem-pending-badge">{{ reminderPendingTasks().length }} pending point{{ reminderPendingTasks().length === 1 ? '' : 's' }}</span>
+      </div>
+    </div>
+
+    <div class="rem-field">
+      <label>Send To</label>
+      <div class="rem-target-pills">
+        <button
+          type="button"
+          class="rem-target-pill"
+          [class.is-active]="reminderTargetType() === 'all'"
+          (click)="setReminderTargetType('all')"
+        >
+          <i class="pi pi-sitemap"></i> All Assigned Branches
+        </button>
+        <button
+          type="button"
+          class="rem-target-pill"
+          [class.is-active]="reminderTargetType() === 'branch'"
+          (click)="setReminderTargetType('branch')"
+        >
+          <i class="pi pi-building"></i> Specific Branch
+        </button>
+        <button
+          type="button"
+          class="rem-target-pill"
+          [class.is-active]="reminderTargetType() === 'custom'"
+          (click)="setReminderTargetType('custom')"
+        >
+          <i class="pi pi-envelope"></i> Custom Email
+        </button>
+      </div>
+    </div>
+
+    <div class="rem-field" *ngIf="reminderTargetType() === 'branch'">
+      <label>Select Branch / Department</label>
+      <p-select
+        [options]="reminderBranchOptions()"
+        [ngModel]="reminderSelectedBranch()"
+        (ngModelChange)="onReminderBranchChange($event)"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Select branch..."
+        appendTo="body"
+        styleClass="w-full"
+      ></p-select>
+    </div>
+
+    <div class="rem-field">
+      <label>
+        {{ reminderTargetType() === 'custom' ? 'Recipient Email Address(es) *' : 'Additional / CC Email(s) (Optional)' }}
+      </label>
+      <input
+        type="text"
+        pInputText
+        class="w-full"
+        [ngModel]="reminderCustomEmails()"
+        (ngModelChange)="reminderCustomEmails.set($event)"
+        placeholder="e.g. manager@bank.com, officer@bank.com"
+      />
+      <small class="text-500">Separate multiple emails with a comma.</small>
+    </div>
+
+    <div class="rem-field">
+      <label>Subject</label>
+      <input
+        type="text"
+        pInputText
+        class="w-full"
+        [ngModel]="reminderSubject()"
+        (ngModelChange)="reminderSubject.set($event)"
+      />
+    </div>
+
+    <div class="rem-field">
+      <label>Message Note</label>
+      <textarea
+        rows="3"
+        class="rem-textarea"
+        [ngModel]="reminderMessage()"
+        (ngModelChange)="reminderMessage.set($event)"
+      ></textarea>
+    </div>
+
+    <div class="rem-preview-box">
+      <div class="rem-preview-head">
+        <span>Remaining Points Included ({{ reminderPendingTasks().length }})</span>
+      </div>
+      <div *ngIf="reminderPendingTasks().length === 0" class="rem-preview-empty">
+        All points are already completed for this selection.
+      </div>
+      <div *ngIf="reminderPendingTasks().length > 0" class="rem-preview-list">
+        <div *ngFor="let pt of reminderPendingTasks(); let i = index" class="rem-preview-item">
+          <span class="rem-preview-idx">{{ i + 1 }}</span>
+          <div class="rem-preview-text">
+            <div>{{ pt.description }}</div>
+            <small>{{ pt.branch_name || '-' }} &bull; {{ pt.cycle_label || '-' }} &bull; {{ pt.status_label || 'Pending' }}</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="flex justify-content-end gap-2">
+      <button pButton type="button" label="Cancel" severity="secondary" outlined (click)="showReminderDialog.set(false)" [disabled]="reminderSending()"></button>
+      <button pButton type="button" icon="pi pi-send" label="Send Reminder" [loading]="reminderSending()" [disabled]="reminderSending() || reminderPendingTasks().length === 0" (click)="sendReminderEmail()"></button>
+    </div>
+  </ng-template>
+</p-dialog>
+
+<!-- Circular Compliance Report Drawer (Matches Existing Report Viewer) -->
+<p-drawer
+  [visible]="showReportDrawer()"
+  (visibleChange)="showReportDrawer.set($event)"
+  position="right"
+  [style]="{ width: '1260px', maxWidth: '98vw' }"
+  [modal]="true"
+  [dismissible]="true"
+  [showCloseIcon]="false"
+  styleClass="circular-drawer circular-report-drawer"
+  appendTo="body"
+>
+  <ng-template pTemplate="header">
+    <div class="crpt-titlebar">
+      <div>
+        <span class="crpt-category">Circular Compliance Report</span>
+        <h2 class="crpt-title">{{ overviewCircularRow()?.title || 'Compliance Summary Report' }}</h2>
+      </div>
+      <div class="flex align-items-center gap-2">
+        <button pButton type="button" icon="pi pi-arrow-left" label="Overview" severity="secondary" outlined size="small" (click)="backToOverviewFromReport()"></button>
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template pTemplate="content">
+    <div class="crpt-viewer">
+      <!-- Filter Panel (Matches ReportViewerComponent) -->
+      <div class="crpt-filter-panel">
+        <div class="crpt-field">
+          <label>Department</label>
+          <p-select
+            [options]="reportDeptOptions()"
+            [ngModel]="reportDeptFilter()"
+            (ngModelChange)="onReportDeptFilterChange($event)"
+            optionLabel="label"
+            optionValue="value"
+            [filter]="reportDeptOptions().length > 5"
+            filterBy="label"
+            placeholder="All Departments"
+            appendTo="body"
+            styleClass="w-full crpt-search-dropdown"
+          ></p-select>
+        </div>
+
+        <div class="crpt-field">
+          <label>Cycle</label>
+          <p-select
+            [options]="reportCycleOptions()"
+            [ngModel]="reportCycleFilter()"
+            (ngModelChange)="reportCycleFilter.set($event || 'all')"
+            optionLabel="label"
+            optionValue="value"
+            [filter]="reportCycleOptions().length > 5"
+            filterBy="label"
+            placeholder="All Cycles"
+            appendTo="body"
+            styleClass="w-full crpt-search-dropdown"
+          ></p-select>
+        </div>
+
+        <div class="crpt-field">
+          <label>Status</label>
+          <p-select
+            [options]="reportStatusOptions"
+            [ngModel]="reportStatusFilter()"
+            (ngModelChange)="reportStatusFilter.set($event || 'all')"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="All Statuses"
+            appendTo="body"
+            styleClass="w-full crpt-search-dropdown"
+          ></p-select>
+        </div>
+
+        <div class="crpt-filter-actions">
+          <button pButton type="button" icon="pi pi-refresh" label="Reset" severity="secondary" outlined size="small" (click)="resetReportFilters()"></button>
+          <button pButton type="button" icon="pi pi-print" label="Print" severity="secondary" outlined size="small" [disabled]="groupedReportData().length === 0" (click)="printCircularReport()"></button>
+          <button pButton type="button" icon="pi pi-file-excel" label="Excel" severity="success" outlined size="small" [disabled]="groupedReportData().length === 0" (click)="exportCircularReportExcel()"></button>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div *ngIf="reportLoading()" class="crpt-loading">
+        <i class="pi pi-spin pi-spinner text-3xl text-primary mb-2"></i>
+        <div class="font-semibold text-800">Generating Circular Report...</div>
+        <div class="text-xs text-500 mt-1">Collecting task set, department, and cycle compliance data</div>
+      </div>
+
+      <!-- Official Report Sheet (Matches COMPLIANCEPRO Official Report View) -->
+      <div *ngIf="!reportLoading() && overviewCircularRow() as row" class="crpt-sheet">
+        <!-- Official Brand Header Row -->
+        <div class="crpt-official-brand-row">
+          <div class="crpt-logo-box">COMPLIANCEPRO</div>
+          <div class="crpt-bank-info">
+            <div><strong>Report Date:</strong> {{ reportRunDate() }}</div>
+            <div><strong>Bank:</strong> AHILYANAGAR DISTRICT CENTRAL CO-OPERATIVE BANK.</div>
+          </div>
+        </div>
+
+        <!-- Report Meta Lines -->
+        <div class="crpt-meta-lines">
+          <div>
+            <strong>Report:</strong> Circular Compliance Report
+            <span class="text-600">({{ reportDeptFilter() === 'all' ? 'All Departments' : reportDeptFilter() }} | {{ reportCycleFilter() === 'all' ? 'All Cycles' : reportCycleFilter() }})</span>
+          </div>
+          <div><strong>Report Run Date:</strong> {{ reportRunDate() }}</div>
+        </div>
+
+        <!-- Empty State -->
+        <div *ngIf="filteredReportRows().length === 0" class="crpt-empty">
+          <i class="pi pi-filter-slash text-3xl mb-2 block text-400"></i>
+          <div>No records found for the selected Department, Cycle, or Status filter.</div>
+        </div>
+
+        <!-- Single Flat Official Bordered Table -->
+        <div *ngIf="filteredReportRows().length > 0" class="crpt-table-wrap">
+          <table class="crpt-table crpt-official-table">
+            <thead>
+              <tr>
+                <th style="width: 3.5rem;" class="text-center">SR.<br>NO.</th>
+                <th style="width: 9rem;">ISSUING<br>AUTHORITY</th>
+                <th style="width: 8rem;">CIRCULAR<br>REFERENCE</th>
+                <th style="width: 12rem;">CIRCULAR NAME</th>
+                <th>TASK DESCRIPTION</th>
+                <th style="width: 8.5rem;" class="text-center">ASSIGNED<br>BRANCH</th>
+                <th style="width: 9.5rem;" class="text-center">CYCLE</th>
+                <th style="width: 5.5rem;" class="text-center white-space-nowrap">PRIORITY</th>
+                <th style="width: 6.5rem;" class="text-center white-space-nowrap">STATUS</th>
+                <th style="width: 6.5rem;" class="text-center white-space-nowrap">DUE DATE</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let task of filteredReportRows(); let idx = index">
+                <td class="text-center">{{ idx + 1 }}</td>
+                <td>{{ row.authority_name || '-' }}</td>
+                <td class="white-space-nowrap">{{ row.reference_no || '-' }}</td>
+                <td>{{ row.title || '-' }}</td>
+                <td>
+                  {{ task.observations }}
+                  <div *ngIf="task.sub_dept_name" class="crpt-subdept-note">
+                    <i class="pi pi-users"></i> Sub-Dept: {{ task.sub_dept_name }}
+                  </div>
+                </td>
+                <td class="text-center">{{ task.department_name }}</td>
+                <td class="text-center white-space-nowrap">{{ task.cycle_label }}</td>
+                <td class="text-center white-space-nowrap">{{ task.priority || 'Medium' }}</td>
+                <td class="text-center white-space-nowrap">
+                  <p-tag [value]="task.status_label" [severity]="reportStatusSeverity(task.status_label)" styleClass="text-xs font-bold px-2 py-1"></p-tag>
+                </td>
+                <td class="text-center white-space-nowrap">{{ formatReportDate(task.due_date) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template pTemplate="footer">
+    <div class="drawer-footer-row">
+      <button pButton type="button" icon="pi pi-file-excel" label="Download Excel" severity="success" [disabled]="groupedReportData().length === 0" (click)="exportCircularReportExcel()"></button>
+      <button pButton type="button" icon="pi pi-times" label="Close" class="p-button-outlined p-button-secondary" (click)="closeReportDrawer()"></button>
     </div>
   </ng-template>
 </p-drawer>

@@ -5,10 +5,13 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { ComplianceApiService, Circular, Authority } from '../../core/services/api/compliance-api.service';
 import { AuthService } from '../../core/services/auth/auth.service';
+import { ExportService } from '../../core/services/export/export.service';
+import { DateTimeService } from '../../core/services/datetime/datetime.service';
 import { HttpClient } from '@angular/common/http';
 import { APP_CONFIG } from '../../core/services/config/config.token';
 import { Router, ActivatedRoute } from '@angular/router';
 import { TableComponent, TableColumn, TableAction } from '../../shared/components/table/table.component';
+import { getCompliancePeriodInfo } from '../../shared/utils/compliance-period.util';
 import { TextFieldComponent } from '../../shared/components/form/text-field/text-field.component';
 import { TextareaFieldComponent } from '../../shared/components/form/textarea-field/textarea-field.component';
 import { SelectFieldComponent } from '../../shared/components/form/select-field/select-field.component';
@@ -188,6 +191,61 @@ export class CircularsComponent implements OnInit, OnDestroy {
   expandedTaskSetId = signal<number | null>(null);
   expandedTaskSetTasks = signal<any[]>([]);
   expandedTaskSetLoading = signal<boolean>(false);
+  expandedTaskSetBranchFilter = signal<string | null>(null);
+  expandedTaskSetCycleFilter = signal<string | null>(null);
+
+  expandedTaskSetBranchOptions = computed(() => {
+    const rows = this.expandedTaskSetTasks();
+    const selectedCycle = this.expandedTaskSetCycleFilter();
+    const scoped = selectedCycle ? rows.filter((r) => String(r.cycle_label || 'General') === selectedCycle) : rows;
+    const counts = new Map<string, { name: string; total: number; done: number }>();
+    for (const r of scoped) {
+      const name = String(r.branch_name || 'Unassigned').trim();
+      const entry = counts.get(name) || { name, total: 0, done: 0 };
+      entry.total += 1;
+      if (r.is_completed) entry.done += 1;
+      counts.set(name, entry);
+    }
+    return Array.from(counts.values());
+  });
+
+  expandedTaskSetCycleOptions = computed(() => {
+    const rows = this.expandedTaskSetTasks();
+    const selectedBranch = this.expandedTaskSetBranchFilter();
+    const scoped = selectedBranch ? rows.filter((r) => String(r.branch_name || 'Unassigned').trim() === selectedBranch) : rows;
+    const counts = new Map<string, { label: string; total: number; done: number }>();
+    for (const r of scoped) {
+      const label = String(r.cycle_label || 'General').trim();
+      const entry = counts.get(label) || { label, total: 0, done: 0 };
+      entry.total += 1;
+      if (r.is_completed) entry.done += 1;
+      counts.set(label, entry);
+    }
+    return Array.from(counts.values());
+  });
+
+  expandedTaskSetCycleSelectOptions = computed(() => {
+    return [
+      { label: 'All Cycles', value: null },
+      ...this.expandedTaskSetCycleOptions().map((c) => ({
+        label: `${c.label} (${c.done}/${c.total})`,
+        value: c.label
+      }))
+    ];
+  });
+
+  filteredExpandedTaskSetTasks = computed(() => {
+    let rows = this.expandedTaskSetTasks();
+    const selectedBranch = this.expandedTaskSetBranchFilter();
+    const selectedCycle = this.expandedTaskSetCycleFilter();
+    if (selectedBranch) {
+      rows = rows.filter((r) => String(r.branch_name || 'Unassigned').trim() === selectedBranch);
+    }
+    if (selectedCycle) {
+      rows = rows.filter((r) => String(r.cycle_label || 'General').trim() === selectedCycle);
+    }
+    return rows;
+  });
 
   editApprovedTasksCount = computed(() => this.editTasks().filter((t: any) => !!t.is_approved).length);
   editPendingTasksCount = computed(() => this.editTasks().filter((t: any) => !t.is_approved).length);
@@ -236,6 +294,179 @@ export class CircularsComponent implements OnInit, OnDestroy {
   }
 
   private config: any = inject(APP_CONFIG);
+  private exportService = inject(ExportService);
+  private dateTimeService = inject(DateTimeService);
+
+  // ── Task Set Pending Reminder Email Dialog ─────────────────────────────────
+  showReminderDialog = signal<boolean>(false);
+  reminderSending = signal<boolean>(false);
+  reminderTaskSet = signal<any | null>(null);
+  reminderTargetType = signal<'all' | 'branch' | 'custom'>('all');
+  reminderSelectedBranch = signal<string | null>(null);
+  reminderCustomEmails = signal<string>('');
+  reminderSubject = signal<string>('');
+  reminderMessage = signal<string>('');
+
+  reminderBranchOptions = computed(() => {
+    const names = new Set<string>();
+    for (const r of this.expandedTaskSetTasks()) {
+      const n = String(r.branch_name || '').trim();
+      if (n) names.add(n);
+    }
+    return Array.from(names)
+      .sort((a, b) => a.localeCompare(b))
+      .map((name) => ({ label: name, value: name }));
+  });
+
+  reminderPendingTasks = computed(() => {
+    const target = this.reminderTargetType();
+    const branch = this.reminderSelectedBranch();
+    const selectedCycle = this.expandedTaskSetCycleFilter();
+    return this.expandedTaskSetTasks().filter((t: any) => {
+      if (t.is_completed) return false;
+      if (selectedCycle && String(t.cycle_label || 'General') !== selectedCycle) return false;
+      if (target === 'branch' && branch && String(t.branch_name || '').trim() !== branch) return false;
+      return true;
+    });
+  });
+
+  // ── Circular Compliance Report Drawer (Matches Existing Report Viewer) ─────
+  showReportDrawer = signal<boolean>(false);
+  reportLoading = signal<boolean>(false);
+  reportRunDate = signal<string>('');
+  reportRows = signal<any[]>([]);
+  reportDeptFilter = signal<string>('all');
+  reportCycleFilter = signal<string>('all');
+  reportStatusFilter = signal<string>('all');
+
+  reportStatusOptions = [
+    { label: 'All Statuses', value: 'all' },
+    { label: 'Completed', value: 'Completed' },
+    { label: 'In Review', value: 'In Review' },
+    { label: 'Pending', value: 'Pending' },
+    { label: 'Needs Redo', value: 'Needs Redo' },
+    { label: 'Not Assigned', value: 'Not Assigned' }
+  ];
+
+  reportDeptOptions = computed(() => {
+    const depts = new Set<string>();
+    for (const r of this.reportRows()) {
+      const name = String(r.department_name || '').trim();
+      if (name) depts.add(name);
+    }
+    return [
+      { label: 'All Departments', value: 'all' },
+      ...Array.from(depts)
+        .sort((a, b) => a.localeCompare(b))
+        .map((d) => ({ label: d, value: d }))
+    ];
+  });
+
+  reportCycleOptions = computed(() => {
+    const dept = this.reportDeptFilter();
+    const scoped = dept && dept !== 'all'
+      ? this.reportRows().filter((r) => String(r.department_name || '') === dept)
+      : this.reportRows();
+    const cycles = new Set<string>();
+    for (const r of scoped) {
+      const label = String(r.cycle_label || '').trim();
+      if (label) cycles.add(label);
+    }
+    return [
+      { label: 'All Cycles', value: 'all' },
+      ...Array.from(cycles).map((c) => ({ label: c, value: c }))
+    ];
+  });
+
+  filteredReportRows = computed(() => {
+    const dept = this.reportDeptFilter();
+    const cycle = this.reportCycleFilter();
+    const status = this.reportStatusFilter();
+    return this.reportRows().filter((r) => {
+      if (dept && dept !== 'all' && String(r.department_name || '') !== dept) return false;
+      if (cycle && cycle !== 'all' && String(r.cycle_label || '') !== cycle) return false;
+      if (status && status !== 'all' && String(r.status_label || '') !== status) return false;
+      return true;
+    });
+  });
+
+  reportSummaryStats = computed(() => {
+    const rows = this.filteredReportRows();
+    const total = rows.length;
+    const completed = rows.filter((r) => r.status_label === 'Completed').length;
+    const pending = rows.filter((r) => r.status_label === 'Pending' || r.status_label === 'Not Assigned').length;
+    const inReview = rows.filter((r) => r.status_label === 'In Review').length;
+    const needsRedo = rows.filter((r) => r.status_label === 'Needs Redo').length;
+    const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+    return { total, completed, pending, inReview, needsRedo, pct };
+  });
+
+  groupedReportData = computed(() => {
+    const rows = this.filteredReportRows();
+    const tsMap = new Map<string, {
+      task_set_id: any;
+      task_set_name: string;
+      task_set_description: string;
+      frequency_label: string;
+      departments: Map<string, {
+        department_name: string;
+        frequency_label: string;
+        cycle_label: string;
+        done: number;
+        total: number;
+        tasks: any[];
+      }>;
+    }>();
+
+    for (const r of rows) {
+      const tsKey = `${r.task_set_id}_${r.task_set_name}`;
+      if (!tsMap.has(tsKey)) {
+        tsMap.set(tsKey, {
+          task_set_id: r.task_set_id,
+          task_set_name: r.task_set_name,
+          task_set_description: r.task_set_description,
+          frequency_label: r.frequency_label,
+          departments: new Map()
+        });
+      }
+      const tsGroup = tsMap.get(tsKey)!;
+      const deptKey = `${r.department_name}__${r.cycle_label}`;
+      if (!tsGroup.departments.has(deptKey)) {
+        tsGroup.departments.set(deptKey, {
+          department_name: r.department_name,
+          frequency_label: r.frequency_label,
+          cycle_label: r.cycle_label,
+          done: 0,
+          total: 0,
+          tasks: []
+        });
+      }
+      const deptGroup = tsGroup.departments.get(deptKey)!;
+      deptGroup.total += 1;
+      if (r.is_completed) deptGroup.done += 1;
+      deptGroup.tasks.push({
+        ...r,
+        sr_no: deptGroup.tasks.length + 1
+      });
+    }
+
+    return Array.from(tsMap.values()).map((ts) => {
+      const departments = Array.from(ts.departments.values());
+      const total = departments.reduce((s, d) => s + d.total, 0);
+      const done = departments.reduce((s, d) => s + d.done, 0);
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      return {
+        task_set_id: ts.task_set_id,
+        task_set_name: ts.task_set_name,
+        task_set_description: ts.task_set_description,
+        frequency_label: ts.frequency_label,
+        total,
+        done,
+        pct,
+        departments
+      };
+    });
+  });
 
   // Authority-wise KPI summary cards (persisted across authority card clicks)
   authoritySummaryCards = signal<{ id: number | null; name: string; shortName: string; count: number; colorClass: string }[]>([]);
@@ -832,13 +1063,30 @@ export class CircularsComponent implements OnInit, OnDestroy {
       taskSets: this.api.getTaskSets().pipe(catchError(() => of([]))),
       assignmentsRes: this.http.get<any>(`${this.config.apiUrl}/assignments?limit=1000`).pipe(catchError(() => of({ data: [] }))),
       chain: this.api.getAmendmentChain(circularId).pipe(catchError(() => of(null))),
-      branches: this.api.getBranches().pipe(catchError(() => of([])))
+      branches: this.api.getBranches().pipe(catchError(() => of([]))),
+      headers: this.api.getTaskHeaders().pipe(catchError(() => of([])))
     }).subscribe({
-      next: ({ tasks, taskSets, assignmentsRes, chain, branches }) => {
+      next: ({ tasks, taskSets, assignmentsRes, chain, branches, headers }) => {
         if (Array.isArray(branches) && branches.length > 0) {
           this.overviewBranches = branches;
         }
-        const taskList = Array.isArray(tasks) ? tasks : [];
+        const headerList = Array.isArray(headers) ? headers : (Array.isArray((headers as any)?.data) ? (headers as any).data : []);
+        const headerMap = new Map<number, string>();
+        headerList.forEach((h: any) => {
+          const hName = h?.name || h?.header_name || h?.title;
+          if (h?.id !== undefined && hName) headerMap.set(Number(h.id), String(hName));
+        });
+        const taskList = (Array.isArray(tasks) ? tasks : []).map((t: any) => {
+          const hId = t.header_id ?? t.task_header_id ?? t.headerId;
+          const resolvedHeader =
+            t.header_name ||
+            t.task_header_name ||
+            t.task_header ||
+            t.header?.name ||
+            (hId !== undefined && hId !== null ? headerMap.get(Number(hId)) : null) ||
+            null;
+          return resolvedHeader ? { ...t, header_name: resolvedHeader } : t;
+        });
         this.editTasks.set(taskList);
         this.editAmendmentChain.set(chain);
 
@@ -977,6 +1225,8 @@ export class CircularsComponent implements OnInit, OnDestroy {
 
     this.expandedTaskSetId.set(tsId);
     this.expandedTaskSetTasks.set([]);
+    this.expandedTaskSetBranchFilter.set(null);
+    this.expandedTaskSetCycleFilter.set(null);
     this.expandedTaskSetLoading.set(true);
 
     const linkedAsgs: any[] = Array.isArray(ts.assignments) ? ts.assignments : [];
@@ -1011,6 +1261,14 @@ export class CircularsComponent implements OnInit, OnDestroy {
         results.forEach((taskList, idx) => {
           const asg = linkedAsgs[idx];
           const branchName = asg?.branch_name || null;
+          const periodInfo = getCompliancePeriodInfo({
+            frequency: asg?.frequency || ts.frequency,
+            startDate: asg?.start_date || ts.start_date,
+            endDate: asg?.end_date || ts.end_date,
+            proposedTimeline: asg?.proposed_timeline,
+            createdAt: asg?.created_at
+          });
+          const cycleLabel = periodInfo?.cycleLabel || 'Current Cycle';
           (Array.isArray(taskList) ? taskList : []).forEach((t: any) => {
             const rev = String(t.review_status || '').toUpperCase();
             const comp = String(t.compliance_status || '').toUpperCase();
@@ -1040,8 +1298,11 @@ export class CircularsComponent implements OnInit, OnDestroy {
             rows.push({
               id: t.id || t.assignment_task_id || t.task_id,
               description: t.description || t.task_description || 'Task',
+              branch_id: asg?.branch_id ? Number(asg.branch_id) : null,
               branch_name: branchName,
+              sub_dept_id: t.sub_dept_id ? Number(t.sub_dept_id) : null,
               sub_dept_name: subDeptName,
+              cycle_label: cycleLabel,
               status_label: statusLabel,
               status_class: statusClass,
               status_icon: statusIcon,
@@ -1057,6 +1318,744 @@ export class CircularsComponent implements OnInit, OnDestroy {
         this.expandedTaskSetLoading.set(false);
       }
     });
+  }
+
+  setExpandedTaskSetBranchFilter(branchName: string | null) {
+    this.expandedTaskSetBranchFilter.set(branchName);
+  }
+
+  setExpandedTaskSetCycleFilter(cycleLabel: string | null) {
+    this.expandedTaskSetCycleFilter.set(cycleLabel);
+  }
+
+  openReminderEmailDialog(ts: any) {
+    if (!ts) return;
+    const tsId = Number(ts.id);
+    if (this.expandedTaskSetId() === tsId && this.expandedTaskSetTasks().length > 0 && !this.expandedTaskSetLoading()) {
+      this.showReminderDialogForTaskSet(ts);
+      return;
+    }
+
+    // Load exact tasks for THIS task set directly before opening dialog (no timer race condition)
+    this.expandedTaskSetId.set(tsId);
+    this.expandedTaskSetTasks.set([]);
+    this.expandedTaskSetBranchFilter.set(null);
+    this.expandedTaskSetCycleFilter.set(null);
+    this.expandedTaskSetLoading.set(true);
+
+    const linkedAsgs: any[] = Array.isArray(ts.assignments) ? ts.assignments : [];
+    if (linkedAsgs.length === 0) {
+      const baseTasks = Array.isArray(ts.tasks) ? ts.tasks : [];
+      this.expandedTaskSetTasks.set(
+        baseTasks.map((t: any) => ({
+          id: t.id || t.task_id,
+          description: t.description || t.task_description || 'Task',
+          branch_id: null,
+          branch_name: null,
+          sub_dept_id: t.sub_dept_id ? Number(t.sub_dept_id) : null,
+          sub_dept_name: this.resolveSubDeptName(t),
+          cycle_label: 'Current Cycle',
+          status_label: 'Not Assigned',
+          status_class: 'ts-st-pending',
+          status_icon: 'pi-clock',
+          is_completed: false
+        }))
+      );
+      this.expandedTaskSetLoading.set(false);
+      this.showReminderDialogForTaskSet(ts);
+      return;
+    }
+
+    const calls = linkedAsgs.map((a: any) =>
+      this.api.getAssignmentTasks(Number(a.id)).pipe(catchError(() => of([])))
+    );
+    forkJoin(calls).subscribe({
+      next: (results) => {
+        const rows: any[] = [];
+        results.forEach((taskList, idx) => {
+          const asg = linkedAsgs[idx];
+          const branchId = asg?.branch_id ? Number(asg.branch_id) : null;
+          const branchName = asg?.branch_name || null;
+          const periodInfo = getCompliancePeriodInfo({
+            frequency: asg?.frequency || ts.frequency,
+            startDate: asg?.start_date || ts.start_date,
+            endDate: asg?.end_date || ts.end_date,
+            proposedTimeline: asg?.proposed_timeline,
+            createdAt: asg?.created_at
+          });
+          const cycleLabel = periodInfo?.cycleLabel || 'Current Cycle';
+          (Array.isArray(taskList) ? taskList : []).forEach((t: any) => {
+            const rev = String(t.review_status || '').toUpperCase();
+            const comp = String(t.compliance_status || '').toUpperCase();
+            const st = String(t.status || '').toUpperCase();
+            const subDeptName = this.resolveSubDeptName(t);
+
+            let statusLabel = 'Pending';
+            let statusClass = 'ts-st-pending';
+            let statusIcon = 'pi-clock';
+            let isCompleted = false;
+
+            if (rev === 'APPROVED' || st === 'COMPLETED' || (comp === 'COMPLIED' && rev !== 'NEEDS_REDO' && rev !== 'REJECTED')) {
+              statusLabel = 'Completed';
+              statusClass = 'ts-st-done';
+              statusIcon = 'pi-check-circle';
+              isCompleted = true;
+            } else if (rev === 'NEEDS_REDO' || rev === 'REJECTED' || comp === 'NOT_COMPLIED') {
+              statusLabel = 'Needs Redo';
+              statusClass = 'ts-st-redo';
+              statusIcon = 'pi-times-circle';
+            } else if (rev === 'IN_REVIEW' || rev === 'REVIEW_PENDING' || st === 'REVIEW_PENDING') {
+              statusLabel = 'In Review';
+              statusClass = 'ts-st-review';
+              statusIcon = 'pi-eye';
+            }
+
+            rows.push({
+              id: t.id || t.assignment_task_id || t.task_id,
+              description: t.description || t.task_description || 'Task',
+              branch_id: branchId,
+              branch_name: branchName,
+              sub_dept_id: t.sub_dept_id ? Number(t.sub_dept_id) : null,
+              sub_dept_name: subDeptName,
+              cycle_label: cycleLabel,
+              status_label: statusLabel,
+              status_class: statusClass,
+              status_icon: statusIcon,
+              is_completed: isCompleted
+            });
+          });
+        });
+
+        this.expandedTaskSetTasks.set(rows);
+        this.expandedTaskSetLoading.set(false);
+        this.showReminderDialogForTaskSet(ts);
+      },
+      error: () => {
+        this.expandedTaskSetLoading.set(false);
+      }
+    });
+  }
+
+  private showReminderDialogForTaskSet(ts: any) {
+    this.reminderTaskSet.set(ts);
+    const activeBranch = this.expandedTaskSetBranchFilter();
+    if (activeBranch) {
+      this.reminderTargetType.set('branch');
+      this.reminderSelectedBranch.set(activeBranch);
+    } else {
+      this.reminderTargetType.set('all');
+      this.reminderSelectedBranch.set(this.reminderBranchOptions()[0]?.value || null);
+    }
+    this.reminderCustomEmails.set('');
+    const tsName = ts.name || ts.title || `Task Set #${ts.id}`;
+    const pendingCount = this.reminderPendingTasks().length;
+    this.reminderSubject.set(
+      `[Reminder] ${pendingCount} Pending Compliance ${pendingCount === 1 ? 'Point' : 'Points'} - ${tsName}`
+    );
+    this.reminderMessage.set(
+      `Dear Team,\n\nThis is a reminder to complete the remaining pending compliance points for "${tsName}" at the earliest and update the status in CompliancePro.`
+    );
+    this.showReminderDialog.set(true);
+  }
+
+  setReminderTargetType(mode: 'all' | 'branch' | 'custom') {
+    this.reminderTargetType.set(mode);
+    if (mode === 'branch' && !this.reminderSelectedBranch()) {
+      this.reminderSelectedBranch.set(this.reminderBranchOptions()[0]?.value || null);
+    }
+    this.updateReminderSubjectCount();
+  }
+
+  onReminderBranchChange(branchName: string | null) {
+    this.reminderSelectedBranch.set(branchName);
+    this.updateReminderSubjectCount();
+  }
+
+  private updateReminderSubjectCount() {
+    const ts = this.reminderTaskSet();
+    if (!ts) return;
+    const tsName = ts.name || ts.title || `Task Set #${ts.id}`;
+    const count = this.reminderPendingTasks().length;
+    this.reminderSubject.set(
+      `[Reminder] ${count} Pending Compliance ${count === 1 ? 'Point' : 'Points'} - ${tsName}`
+    );
+  }
+
+  sendReminderEmail() {
+    const ts = this.reminderTaskSet();
+    const row = this.overviewCircularRow();
+    if (!ts || !row || this.reminderSending()) return;
+
+    const targetType = this.reminderTargetType();
+    const customEmails = this.reminderCustomEmails()
+      .split(/[,;\s]+/)
+      .map((e) => e.trim())
+      .filter((e) => !!e);
+
+    if (targetType === 'custom' && customEmails.length === 0) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Email Required',
+        detail: 'Please enter at least one valid email address.'
+      });
+      return;
+    }
+
+    if (targetType === 'branch' && !this.reminderSelectedBranch()) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Branch Required',
+        detail: 'Please select a branch / department.'
+      });
+      return;
+    }
+
+    const pendingTasks = this.reminderPendingTasks();
+    if (pendingTasks.length === 0) {
+      this.messageService.add({
+        severity: 'info',
+        summary: 'All Completed',
+        detail: 'There are no remaining pending points for this selection.'
+      });
+      return;
+    }
+
+    const branchNames =
+      targetType === 'branch' && this.reminderSelectedBranch()
+        ? [this.reminderSelectedBranch()!]
+        : this.reminderBranchOptions().map((b) => b.value);
+
+    const linkedAsgs: any[] = Array.isArray(ts.assignments) ? ts.assignments : [];
+    const branchIds = Array.from(
+      new Set(
+        linkedAsgs
+          .filter((a) =>
+            targetType === 'branch'
+              ? String(a.branch_name || '').trim() === String(this.reminderSelectedBranch() || '').trim()
+              : true
+          )
+          .map((a) => Number(a.branch_id))
+          .filter((id) => Number.isFinite(id) && id > 0)
+      )
+    );
+
+    this.reminderSending.set(true);
+    this.http
+      .post<any>(`${this.config.apiUrl}/notifications/send-taskset-reminder`, {
+        circularTitle: row.title || '',
+        circularRef: row.reference_no || '',
+        taskSetId: Number(ts.id),
+        taskSetName: ts.name || ts.title || `Task Set #${ts.id}`,
+        targetType,
+        branchIds,
+        branchNames,
+        customEmails,
+        subject: this.reminderSubject().trim(),
+        message: this.reminderMessage().trim(),
+        pendingTasks: pendingTasks.map((t: any) => ({
+          description: t.description,
+          branch_id: t.branch_id || null,
+          branch_name: t.branch_name || '-',
+          sub_dept_name: t.sub_dept_name || null,
+          cycle_label: t.cycle_label || '-',
+          status_label: t.status_label || 'Pending'
+        }))
+      })
+      .subscribe({
+        next: (res) => {
+          this.reminderSending.set(false);
+          const sent = Number(res?.sentCount || 0);
+          if (sent > 0) {
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Reminder Sent',
+              detail: res?.message || `Reminder email sent to ${sent} recipient(s).`,
+              life: 4000
+            });
+            this.showReminderDialog.set(false);
+          } else {
+            this.messageService.add({
+              severity: 'warn',
+              summary: 'No Recipients Found',
+              detail: res?.message || 'No valid email addresses found for the selected branch.',
+              life: 4500
+            });
+          }
+        },
+        error: (err) => {
+          this.reminderSending.set(false);
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Send Failed',
+            detail: err?.error?.message || 'Failed to send reminder email.'
+          });
+        }
+      });
+  }
+
+  openCircularReport() {
+    const row = this.overviewCircularRow();
+    if (!row) return;
+    this.reportRunDate.set(this.dateTimeService.formatDateTimeDisplay(new Date()));
+    this.reportDeptFilter.set('all');
+    this.reportCycleFilter.set('all');
+    this.reportStatusFilter.set('all');
+    this.reportRows.set([]);
+    // Close Overview drawer first so two PrimeNG modal drawers are never stacked
+    this.showOverviewDrawer.set(false);
+    setTimeout(() => {
+      this.showReportDrawer.set(true);
+      this.loadCircularReportData();
+    }, 60);
+  }
+
+  backToOverviewFromReport() {
+    this.showReportDrawer.set(false);
+    setTimeout(() => {
+      this.cleanupDrawerBodyLock();
+      this.showOverviewDrawer.set(true);
+    }, 80);
+  }
+
+  closeReportDrawer() {
+    this.showReportDrawer.set(false);
+    setTimeout(() => {
+      this.cleanupDrawerBodyLock();
+    }, 100);
+  }
+
+  private cleanupDrawerBodyLock() {
+    if (typeof document === 'undefined') return;
+    if (!this.showOverviewDrawer() && !this.showReportDrawer() && !this.showCircularDrawer()) {
+      document.body.classList.remove('p-overflow-hidden');
+      document.body.style.overflow = '';
+    }
+  }
+
+  resetReportFilters() {
+    this.reportDeptFilter.set('all');
+    this.reportCycleFilter.set('all');
+    this.reportStatusFilter.set('all');
+  }
+
+  onReportDeptFilterChange(val: string) {
+    this.reportDeptFilter.set(val || 'all');
+    this.reportCycleFilter.set('all');
+  }
+
+  formatReportDate(val: any): string {
+    if (!val || val === 'N/A' || val === '-') return '-';
+    try {
+      return this.dateTimeService.formatDateDisplay(val);
+    } catch {
+      return String(val);
+    }
+  }
+
+  reportStatusSeverity(status: string): 'success' | 'warn' | 'danger' | 'info' | 'secondary' {
+    const val = String(status || '').toLowerCase().trim();
+    if (val === 'completed' || val === 'approved' || val === 'complied') return 'success';
+    if (val === 'needs redo' || val === 'rejected' || val === 'not complied') return 'danger';
+    if (val === 'in review' || val === 'review pending') return 'info';
+    if (val === 'pending') return 'warn';
+    return 'secondary';
+  }
+
+  private loadCircularReportData() {
+    this.reportLoading.set(true);
+    const taskSets = this.editTaskSets();
+    const headerLookup = new Map<number, string>();
+    for (const t of this.editTasks()) {
+      if (t?.id && t?.header_name) headerLookup.set(Number(t.id), String(t.header_name));
+    }
+
+    const requestEntries: { ts: any; asg: any | null }[] = [];
+    for (const ts of taskSets) {
+      const linkedAsgs: any[] = Array.isArray(ts.assignments) ? ts.assignments : [];
+      if (linkedAsgs.length === 0) {
+        requestEntries.push({ ts, asg: null });
+      } else {
+        for (const asg of linkedAsgs) {
+          requestEntries.push({ ts, asg });
+        }
+      }
+    }
+
+    if (requestEntries.length === 0) {
+      // Fall back to generated circular tasks so the report still shows content
+      const fallbackRows = this.editTasks().map((t: any) => ({
+        task_set_id: 'circular',
+        task_set_name: 'Generated Circular Tasks (Not Yet in Task Set)',
+        task_set_description: 'Tasks extracted from this circular awaiting task set assignment.',
+        frequency_label: '—',
+        department_name: 'Unassigned',
+        sub_dept_name: null,
+        cycle_label: 'Unassigned',
+        header_name: t.header_name || 'General',
+        observations: t.description || t.task_description || '-',
+        priority: t.priority || this.overviewCircularRow()?.priority || 'Medium',
+        compliance: t.is_approved ? 'Approved (Not Assigned)' : 'Pending Approval',
+        reviewer_comment: '-',
+        status_label: t.is_approved ? 'Pending' : 'Not Assigned',
+        due_date: null,
+        is_completed: false
+      }));
+      this.reportRows.set(fallbackRows);
+      this.reportLoading.set(false);
+      return;
+    }
+
+    const apiCalls = requestEntries.map((entry) =>
+      entry.asg
+        ? this.api.getAssignmentTasks(Number(entry.asg.id)).pipe(catchError(() => of([])))
+        : of(Array.isArray(entry.ts.tasks) ? entry.ts.tasks : [])
+    );
+
+    forkJoin(apiCalls).subscribe({
+      next: (results) => {
+        const flatRows: any[] = [];
+        results.forEach((taskList, idx) => {
+          const { ts, asg } = requestEntries[idx];
+          const freqLabel = ts.frequency_label || '—';
+          const deptName = asg?.branch_name ? String(asg.branch_name).trim() : 'Unassigned';
+          const periodInfo = asg
+            ? getCompliancePeriodInfo({
+                frequency: asg?.frequency || ts.frequency,
+                startDate: asg?.start_date || ts.start_date,
+                endDate: asg?.end_date || ts.end_date,
+                proposedTimeline: asg?.proposed_timeline,
+                createdAt: asg?.created_at
+              })
+            : null;
+          const cycleLabel = periodInfo?.cycleLabel || 'Current Cycle';
+          const dueDate = asg?.proposed_timeline || asg?.end_date || ts.end_date || null;
+
+          (Array.isArray(taskList) ? taskList : []).forEach((t: any) => {
+            const rev = String(t.review_status || '').toUpperCase();
+            const comp = String(t.compliance_status || '').toUpperCase();
+            const st = String(t.status || '').toUpperCase();
+            const subDeptName = this.resolveSubDeptName(t);
+
+            let statusLabel = asg ? 'Pending' : 'Not Assigned';
+            let isCompleted = false;
+
+            if (rev === 'APPROVED' || st === 'COMPLETED' || (comp === 'COMPLIED' && rev !== 'NEEDS_REDO' && rev !== 'REJECTED')) {
+              statusLabel = 'Completed';
+              isCompleted = true;
+            } else if (rev === 'NEEDS_REDO' || rev === 'REJECTED' || comp === 'NOT_COMPLIED') {
+              statusLabel = 'Needs Redo';
+            } else if (rev === 'IN_REVIEW' || rev === 'REVIEW_PENDING' || st === 'REVIEW_PENDING') {
+              statusLabel = 'In Review';
+            }
+
+            const baseTaskId = Number(t.task_id || t.compliance_task_id || t.id);
+            const headerName =
+              t.header_name ||
+              t.task_header_name ||
+              t.task_header ||
+              (baseTaskId ? headerLookup.get(baseTaskId) : null) ||
+              'General';
+
+            const complianceText =
+              t.compliance_remarks ||
+              t.remarks ||
+              t.user_remarks ||
+              t.compliance_note ||
+              t.response ||
+              statusLabel;
+
+            const reviewerComment =
+              t.reviewer_comment ||
+              t.review_comments ||
+              t.co_comment ||
+              t.cco_comment ||
+              t.rejection_reason ||
+              '-';
+
+            flatRows.push({
+              task_set_id: ts.id,
+              task_set_name: ts.name || ts.title || `Task Set #${ts.id}`,
+              task_set_description: ts.description || '-',
+              frequency_label: freqLabel,
+              department_name: deptName,
+              sub_dept_name: subDeptName,
+              cycle_label: cycleLabel,
+              header_name: String(headerName),
+              observations: t.description || t.task_description || '-',
+              priority: t.priority || this.overviewCircularRow()?.priority || 'Medium',
+              compliance: String(complianceText || '-'),
+              reviewer_comment: String(reviewerComment || '-'),
+              status_label: statusLabel,
+              due_date: t.due_date || dueDate,
+              is_completed: isCompleted
+            });
+          });
+        });
+
+        this.reportRows.set(flatRows);
+        this.reportLoading.set(false);
+      },
+      error: () => {
+        this.reportLoading.set(false);
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Report Error',
+          detail: 'Failed to load circular compliance report data.'
+        });
+      }
+    });
+  }
+
+  exportCircularReportExcel() {
+    const row = this.overviewCircularRow();
+    const rows = this.filteredReportRows();
+    if (!row || rows.length === 0) return;
+
+    const exportRows = rows.map((task, idx) => ({
+      sr_no: idx + 1,
+      issuing_authority: row.authority_name || '-',
+      reference_no: row.reference_no || '-',
+      circular_name: row.title || '-',
+      task_set_name: task.task_set_name || '-',
+      header_name: task.header_name || '-',
+      observations: task.sub_dept_name
+        ? `${task.observations} [Sub-Dept: ${task.sub_dept_name}]`
+        : task.observations,
+      department_name: task.department_name || '-',
+      cycle_label: task.cycle_label || '-',
+      priority: task.priority || 'Medium',
+      status_label: task.status_label || '-',
+      due_date: this.formatReportDate(task.due_date)
+    }));
+
+    const safeRef = String(row.reference_no || row.id || 'circular').replace(/[^a-zA-Z0-9_-]+/g, '_');
+    const deptLabel = this.reportDeptFilter() === 'all' ? 'All Departments' : this.reportDeptFilter();
+    const cycleLabel = this.reportCycleFilter() === 'all' ? 'All Cycles' : this.reportCycleFilter();
+
+    this.exportService.exportToExcel(
+      exportRows,
+      [
+        { field: 'sr_no', header: 'SR. NO.' },
+        { field: 'issuing_authority', header: 'ISSUING AUTHORITY' },
+        { field: 'reference_no', header: 'CIRCULAR REFERENCE' },
+        { field: 'circular_name', header: 'CIRCULAR NAME' },
+        { field: 'task_set_name', header: 'TASK SET' },
+        { field: 'observations', header: 'TASK DESCRIPTION' },
+        { field: 'department_name', header: 'ASSIGNED BRANCH' },
+        { field: 'cycle_label', header: 'CYCLE' },
+        { field: 'priority', header: 'PRIORITY' },
+        { field: 'status_label', header: 'STATUS' },
+        { field: 'due_date', header: 'DUE DATE' }
+      ],
+      `circular_compliance_report_${safeRef}`,
+      [
+        'Circular Compliance Report',
+        `Circular: ${row.reference_no || 'N/A'} - ${row.title || ''}`,
+        `Filters: Dept = ${deptLabel} | Cycle = ${cycleLabel}`,
+        `Report Run Date: ${this.reportRunDate()}`
+      ]
+    );
+  }
+
+  printCircularReport() {
+    const row = this.overviewCircularRow();
+    const rows = this.filteredReportRows();
+    if (!row || rows.length === 0) return;
+
+    const escapeHtml = (val: any) =>
+      String(val ?? '-')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const deptLabel = this.reportDeptFilter() === 'all' ? 'All Departments' : this.reportDeptFilter();
+    const cycleLabel = this.reportCycleFilter() === 'all' ? 'All Cycles' : this.reportCycleFilter();
+    const bankName =
+      (this.auth.currentUser() as any)?.organization_name ||
+      (this.auth.currentUser() as any)?.bank_name ||
+      'AHILYANAGAR DISTRICT CENTRAL CO-OPERATIVE BANK.';
+
+    const bodyRowsHtml = rows.map((t: any, idx: number) => `
+      <tr>
+        <td style="text-align:center;">${idx + 1}</td>
+        <td>${escapeHtml(row.authority_name || '-')}</td>
+        <td>${escapeHtml(row.reference_no || '-')}</td>
+        <td>${escapeHtml(row.title || '-')}</td>
+        <td>${escapeHtml(t.observations)}${t.sub_dept_name ? `<div class="subdept">Sub-Dept: ${escapeHtml(t.sub_dept_name)}</div>` : ''}</td>
+        <td style="text-align:center;">${escapeHtml(t.department_name)}</td>
+        <td style="text-align:center;">${escapeHtml(t.cycle_label)}</td>
+        <td style="text-align:center;">${escapeHtml(t.priority || 'Medium')}</td>
+        <td style="text-align:center;font-weight:700;">${escapeHtml(t.status_label)}</td>
+        <td style="text-align:center;">${escapeHtml(this.formatReportDate(t.due_date))}</td>
+      </tr>
+    `).join('');
+
+    const html = `<!doctype html>
+      <html>
+        <head>
+          <meta charset="utf-8" />
+          <title>Circular Compliance Report - ${escapeHtml(row.reference_no || row.id)}</title>
+          <style>
+            @page { size: A4 landscape; margin: 10mm; }
+            * { box-sizing: border-box; }
+            html, body {
+              font-family: Arial, Helvetica, sans-serif;
+              color: #0f172a;
+              margin: 0;
+              padding: 0;
+              font-size: 9.5px;
+              background: #fff;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            .page-wrap {
+              padding: 6px;
+            }
+            .brand-row {
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              border-bottom: 1.5px solid #cbd8e5;
+              padding-bottom: 8px;
+              margin-bottom: 8px;
+            }
+            .brand-box {
+              background-color: #09233d !important;
+              color: #ffffff !important;
+              border: 2px solid #09233d;
+              font-weight: 800;
+              font-size: 14px;
+              letter-spacing: 0.6px;
+              text-transform: uppercase;
+              padding: 9px 16px;
+              white-space: nowrap;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            .bank-meta {
+              text-align: right;
+              font-size: 9.5px;
+              line-height: 1.45;
+              color: #0f172a;
+            }
+            .report-meta {
+              font-size: 9.5px;
+              line-height: 1.5;
+              margin-bottom: 8px;
+              color: #0f172a;
+            }
+            .report-meta strong { font-weight: 700; }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              table-layout: fixed;
+            }
+            thead { display: table-header-group; }
+            tr {
+              page-break-inside: avoid;
+              break-inside: avoid;
+            }
+            th {
+              background-color: #f1f5f9 !important;
+              color: #09233d !important;
+              font-weight: 800;
+              font-size: 8.2px;
+              text-transform: uppercase;
+              letter-spacing: 0.02em;
+              border: 1px solid #cbd8e5;
+              padding: 6px 4px;
+              text-align: left;
+              word-wrap: break-word;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            td {
+              border: 1px solid #cbd8e5;
+              padding: 5px 4px;
+              vertical-align: middle;
+              font-size: 8.5px;
+              line-height: 1.32;
+              color: #1e293b;
+              word-wrap: break-word;
+              overflow-wrap: break-word;
+            }
+            .subdept {
+              margin-top: 2px;
+              color: #475569;
+              font-size: 7.5px;
+              font-style: italic;
+            }
+            @media print {
+              .brand-box {
+                background-color: #09233d !important;
+                color: #09233d !important;
+                box-shadow: inset 0 0 0 1000px #09233d;
+                -webkit-text-fill-color: #ffffff;
+              }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="page-wrap">
+            <div class="brand-row">
+              <div class="brand-box">COMPLIANCEPRO</div>
+              <div class="bank-meta">
+                <div><strong>Report Date:</strong> ${escapeHtml(this.reportRunDate())}</div>
+                <div><strong>Bank:</strong> ${escapeHtml(bankName)}</div>
+              </div>
+            </div>
+            <div class="report-meta">
+              <div><strong>Report:</strong> Circular Compliance Report (${escapeHtml(deptLabel)} | ${escapeHtml(cycleLabel)})</div>
+              <div><strong>Report Run Date:</strong> ${escapeHtml(this.reportRunDate())}</div>
+            </div>
+            <table>
+              <colgroup>
+                <col style="width:4%;" />
+                <col style="width:10%;" />
+                <col style="width:9%;" />
+                <col style="width:14%;" />
+                <col style="width:27%;" />
+                <col style="width:9%;" />
+                <col style="width:9%;" />
+                <col style="width:6%;" />
+                <col style="width:6%;" />
+                <col style="width:6%;" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th style="text-align:center;">SR.<br>NO.</th>
+                  <th>ISSUING<br>AUTHORITY</th>
+                  <th>CIRCULAR<br>REF.</th>
+                  <th>CIRCULAR NAME</th>
+                  <th>TASK DESCRIPTION</th>
+                  <th style="text-align:center;">ASSIGNED<br>BRANCH</th>
+                  <th style="text-align:center;">CYCLE</th>
+                  <th style="text-align:center;">PRIORITY</th>
+                  <th style="text-align:center;">STATUS</th>
+                  <th style="text-align:center;">DUE DATE</th>
+                </tr>
+              </thead>
+              <tbody>${bodyRowsHtml}</tbody>
+            </table>
+          </div>
+        </body>
+      </html>`;
+
+    const win = window.open('', '_blank', 'width=1200,height=820');
+    if (!win) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Popup Blocked',
+        detail: 'Please allow popups to print this report.'
+      });
+      return;
+    }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 300);
   }
 
   approveOverviewTask(task: any) {
