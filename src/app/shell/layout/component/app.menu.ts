@@ -242,6 +242,7 @@ export class AppMenu implements OnInit {
       masterItems.push({ label: 'Users Master', icon: 'pi pi-fw pi-users', routerLink: ['/admin/users'] });
       masterItems.push({ label: 'Manage Assignments', icon: 'pi pi-fw pi-calendar-times', routerLink: ['/admin/manage-assignments'] });
       masterItems.push({ label: 'Holidays Master', icon: 'pi pi-fw pi-calendar', routerLink: ['/admin/holidays'] });
+      masterItems.push({ label: 'AI Usage & Cost', icon: 'pi pi-fw pi-chart-line', routerLink: ['/admin/ai-usage'] });
     }
 
     if (masterItems.length > 0) {

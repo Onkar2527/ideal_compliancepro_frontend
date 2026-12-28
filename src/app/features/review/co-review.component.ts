@@ -291,6 +291,14 @@ import { ButtonModule } from "primeng/button";
     .co-kpi-card.is-active .co-kpi-label { color: #475569; }
     .co-kpi-card.is-active .co-kpi-value { color: #0f172a; }
 
+    :host-context(.app-dark) .co-kpi-total.is-active { background: rgba(37, 99, 235, 0.16); border-color: rgba(96, 165, 250, 0.45); border-left-color: #3b82f6; }
+    :host-context(.app-dark) .co-kpi-overdue.is-active { background: rgba(220, 38, 38, 0.16); border-color: rgba(248, 113, 113, 0.45); border-left-color: #ef4444; }
+    :host-context(.app-dark) .co-kpi-progress.is-active { background: rgba(2, 132, 199, 0.16); border-color: rgba(56, 189, 248, 0.45); border-left-color: #0ea5e9; }
+    :host-context(.app-dark) .co-kpi-review.is-active { background: rgba(234, 88, 12, 0.16); border-color: rgba(251, 146, 60, 0.45); border-left-color: #f97316; }
+    :host-context(.app-dark) .co-kpi-completed.is-active { background: rgba(22, 163, 74, 0.16); border-color: rgba(74, 222, 128, 0.45); border-left-color: #22c55e; }
+    :host-context(.app-dark) .co-kpi-card.is-active .co-kpi-label { color: #94a3b8; }
+    :host-context(.app-dark) .co-kpi-card.is-active .co-kpi-value { color: #f8fafc; }
+
     :host ::ng-deep .co-taskset-cell {
       display: flex;
       flex-direction: column;

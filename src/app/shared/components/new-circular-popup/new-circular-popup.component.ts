@@ -17,6 +17,7 @@ import { AuthService, NEW_CIRCULAR_POPUP_KEY, getSessionUserObject } from '../..
 
 export interface CircularPopupItem {
   key: string;
+  circularId?: number | null;
   source: 'DOCUMENT' | 'CIRCULAR';
   sourceLabel: string;
   title: string;
@@ -329,6 +330,7 @@ export class NewCircularPopupComponent implements OnInit {
 
       result.push({
         key,
+        circularId: circ.id ? Number(circ.id) : null,
         source: 'CIRCULAR',
         sourceLabel: 'Regulatory Circular',
         title: circ.title,
@@ -526,6 +528,19 @@ export class NewCircularPopupComponent implements OnInit {
     if (item.totalDays === null || item.daysAgo === null) return '';
     const clampedElapsed = Math.min(Math.max(item.daysAgo, 0), item.totalDays);
     return `${clampedElapsed} / ${item.totalDays} days elapsed`;
+  }
+
+  openInCircularMaster(item: CircularPopupItem): void {
+    const circId = item.circularId;
+    if (!circId) return;
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(
+        'reopen_circular_overview',
+        JSON.stringify({ circularId: Number(circId), tab: 'tasks' })
+      );
+    }
+    this.visible.set(false);
+    this.router.navigate(['/circulars']);
   }
 
   openFile(item: CircularPopupItem): void {

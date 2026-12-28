@@ -3297,7 +3297,14 @@ showDeptColumn = computed(() => {
 
     this.loadData();
     this.api.getApprovedTasks({ limit: 1000 }).subscribe(res => {
-      this.rawTasks.set(res.data);
+      const incoming = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
+      const existing = this.rawTasks() || [];
+      if (existing.length === 0) {
+        this.rawTasks.set(incoming);
+      } else {
+        const seen = new Set(existing.map((t: any) => t.id));
+        this.rawTasks.set([...existing, ...incoming.filter((t: any) => !seen.has(t.id))]);
+      }
     });
     this.loadBranches();
     this.loadAuthorities();
@@ -3308,6 +3315,7 @@ showDeptColumn = computed(() => {
     this.route.queryParamMap.subscribe(params => {
       const circularId = params.get('circular_id');
       const cameFromTasks = params.get('came_from_tasks');
+      const openCreate = params.get('open_create') === '1' || params.get('open_create') === 'true';
       const parentPage = params.get('parent_page');
       const parentLimit = params.get('parent_limit');
 
@@ -3315,14 +3323,56 @@ showDeptColumn = computed(() => {
       this.parentLimit = parentLimit ? +parentLimit : null;
 
       if (circularId) {
-        this.selectedCircularFilter.set(+circularId);
+        const cId = +circularId;
+        this.selectedCircularFilter.set(cId);
         this.cameFromCirculars.set(true);
         this.cameFromTasks.set(cameFromTasks === 'true' || cameFromTasks === '1');
         this.loadCirculars();
-        this.api.getCircularById(+circularId).subscribe({
-          next: (data) => this.currentCircular.set(data),
+        this.api.getCircularById(cId).subscribe({
+          next: (data) => {
+            this.currentCircular.set(data);
+            if (data) {
+              // Ensure the circular exists in the dropdown list even if outside the first 1000
+              const curList = this.circulars() || [];
+              if (!curList.some((c: any) => Number(c.id) === Number(data.id))) {
+                this.circulars.set([data, ...curList]);
+              }
+              const curOpts = this.circularFilterOptions() || [];
+              if (!curOpts.some((o: any) => Number(o.value) === Number(data.id))) {
+                const label = data.reference_no ? `${data.reference_no} - ${data.title}` : data.title;
+                this.circularFilterOptions.set([{ label, value: data.id }, ...curOpts]);
+              }
+              if (openCreate) {
+                this.newTaskSetCircularId.set(Number(data.id));
+                this.formCircularFilter.set(Number(data.id));
+                if (data.authority_id) {
+                  this.newTaskSetAuthorityId.set(Number(data.authority_id));
+                }
+                if (data.title && !this.newTaskSetName()) {
+                  this.newTaskSetName.set(data.title);
+                }
+              }
+            }
+          },
           error: (err) => console.error('Failed to load circular details in task sets:', err)
         });
+
+        if (openCreate) {
+          this.openCreateModal();
+          this.newTaskSetType.set('REGULAR');
+          this.newTaskSetCircularId.set(cId);
+          this.formCircularFilter.set(cId);
+          this.api.getApprovedTasks({ circular_id: cId, limit: 1000 }).subscribe({
+            next: (res: any) => {
+              const rows = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
+              if (rows.length > 0) {
+                const others = (this.rawTasks() || []).filter((t: any) => Number(t.circular_id) !== cId);
+                this.rawTasks.set([...rows, ...others]);
+              }
+            },
+            error: () => {}
+          });
+        }
       } else {
         this.selectedCircularFilter.set(null);
         this.cameFromCirculars.set(false);
@@ -3443,9 +3493,14 @@ showDeptColumn = computed(() => {
 
   loadCirculars() {
     this.api.getCirculars({ limit: 1000 }).subscribe(res => {
-      this.circulars.set(res.data);
+      const list = Array.isArray(res?.data) ? res.data : [];
+      const active = this.currentCircular();
+      const merged = active && !list.some((c: any) => Number(c.id) === Number(active.id))
+        ? [active, ...list]
+        : list;
+      this.circulars.set(merged);
       this.circularFilterOptions.set(
-        res.data.map((c: any) => ({
+        merged.map((c: any) => ({
           label: c.reference_no ? `${c.reference_no} - ${c.title}` : c.title,
           value: c.id
         }))
@@ -3547,7 +3602,14 @@ showDeptColumn = computed(() => {
 
     if (!this.rawTasks() || this.rawTasks().length === 0) {
       this.api.getApprovedTasks({ limit: 1000 }).subscribe(res => {
-        this.rawTasks.set(res.data);
+        const incoming = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
+        const existing = this.rawTasks() || [];
+        if (existing.length === 0) {
+          this.rawTasks.set(incoming);
+        } else {
+          const seen = new Set(existing.map((t: any) => t.id));
+          this.rawTasks.set([...existing, ...incoming.filter((t: any) => !seen.has(t.id))]);
+        }
       });
     }
   }

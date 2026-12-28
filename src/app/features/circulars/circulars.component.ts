@@ -2139,9 +2139,38 @@ export class CircularsComponent implements OnInit, OnDestroy {
   goToTaskSetForCircular() {
     const circId = this.overviewCircularRow()?.id;
     if (!circId) return;
+
+    const totalTasks = this.editTasks().length;
+    const approvedTasks = this.editApprovedTasksCount();
+    const existingSets = this.editTaskSets().length;
+
+    // 1. If no task set exists yet and tasks are not approved -> warn and switch to Generated Tasks tab
+    if (existingSets === 0 && totalTasks > 0 && approvedTasks === 0) {
+      this.overviewTab.set('tasks');
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Approve Tasks First',
+        detail: `Please approve at least one task (${totalTasks} pending) before creating a Task Set.`,
+        life: 4000
+      });
+      return;
+    }
+
     this.saveOverviewReturnState('tasksets');
     this.closeOverviewDrawer();
-    this.router.navigate(['/task-sets'], { queryParams: { circular_id: circId, parent_page: this.page, parent_limit: this.limit } });
+
+    // 2. If task sets already exist -> show the existing Task Set(s) filtered to this circular
+    // 3. If no task set exists yet -> open New Task Set drawer with this circular pre-selected
+    const queryParams: any = {
+      circular_id: circId,
+      parent_page: this.page,
+      parent_limit: this.limit
+    };
+    if (existingSets === 0) {
+      queryParams.open_create = '1';
+    }
+
+    this.router.navigate(['/task-sets'], { queryParams });
   }
 
   closeCircularDrawer() {

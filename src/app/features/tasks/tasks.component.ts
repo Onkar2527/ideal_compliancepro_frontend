@@ -60,7 +60,7 @@ import { BulkUploadComponent } from './bulk-upload/bulk-upload.component';
                   [loading]="approvingAll()"
                   (click)="approveAllPendingTasks()"></button>
           @if (canAccessTaskSets()) {
-            <button pButton pRipple type="button" icon="pi pi-list-check" label="Go to Task Set Master" class="p-button-outlined p-button-success p-button-sm" (click)="goToTaskSets()"></button>
+            <button pButton pRipple type="button" icon="pi pi-plus" label="New Task Set" class="p-button-outlined p-button-success p-button-sm" (click)="goToTaskSets()"></button>
           }
           <button pButton pRipple type="button" icon="pi pi-arrow-left" label="Back to Circulars" class="p-button-outlined p-button-secondary p-button-sm" (click)="goBackToCirculars()"></button>
         </div>
@@ -104,8 +104,8 @@ import { BulkUploadComponent } from './bulk-upload/bulk-upload.component';
               <button
                 pButton
                 type="button"
-                icon="pi pi-list-check"
-                label="Go to Task Set Master"
+                icon="pi pi-plus"
+                label="New Task Set"
                 class="p-button-outlined p-button-success h-2.5rem flex align-items-center"
                 (click)="goToTaskSets()">
               </button>
@@ -829,6 +829,54 @@ import { BulkUploadComponent } from './bulk-upload/bulk-upload.component';
       color: #16a34a;
     }
 
+    :host-context(.app-dark) .task-stat-total.is-active {
+      background: rgba(37, 99, 235, 0.16);
+      border-color: rgba(96, 165, 250, 0.45);
+      border-left-color: #3b82f6;
+    }
+
+    :host-context(.app-dark) .task-stat-pending.is-active {
+      background: rgba(249, 115, 22, 0.16);
+      border-color: rgba(251, 146, 60, 0.45);
+      border-left-color: #f97316;
+    }
+
+    :host-context(.app-dark) .task-stat-approved.is-active {
+      background: rgba(22, 163, 74, 0.16);
+      border-color: rgba(74, 222, 128, 0.45);
+      border-left-color: #22c55e;
+    }
+
+    :host-context(.app-dark) .task-stat-total.is-active .task-stat-label,
+    :host-context(.app-dark) .task-stat-pending.is-active .task-stat-label,
+    :host-context(.app-dark) .task-stat-approved.is-active .task-stat-label {
+      color: #94a3b8;
+    }
+
+    :host-context(.app-dark) .task-stat-total.is-active .task-stat-value,
+    :host-context(.app-dark) .task-stat-pending.is-active .task-stat-value,
+    :host-context(.app-dark) .task-stat-approved.is-active .task-stat-value {
+      color: #f8fafc;
+    }
+
+    :host-context(.app-dark) ::ng-deep .tm-auth-pill {
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+      border-color: rgba(96, 165, 250, 0.35);
+    }
+
+    :host-context(.app-dark) ::ng-deep .tm-auth-pill.is-internal {
+      background: rgba(20, 184, 166, 0.18);
+      color: #5eead4;
+      border-color: rgba(45, 212, 191, 0.35);
+    }
+
+    :host-context(.app-dark) ::ng-deep .tm-header-pill {
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+      border-color: rgba(148, 163, 184, 0.28);
+    }
+
     :host ::ng-deep .task-drawer .p-drawer-content {
       display: flex;
       flex-direction: column;
@@ -1217,10 +1265,20 @@ export class TasksComponent implements OnInit {
   }
 
   goToTaskSets() {
-    const queryParams: any = { came_from_tasks: true };
     const id = this.activeCircularId;
+    if (id && this.approvedCount() === 0 && this.totalCount() > 0) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Approve Task First',
+        detail: 'Please approve at least one task before creating a Task Set.',
+        life: 4000
+      });
+      return;
+    }
+    const queryParams: any = { came_from_tasks: '1' };
     if (id) {
       queryParams.circular_id = id;
+      queryParams.open_create = '1';
     }
     if (this.parentPage) {
       queryParams.parent_page = this.parentPage;

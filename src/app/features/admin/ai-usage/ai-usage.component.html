@@ -1,0 +1,365 @@
+<p-toast></p-toast>
+
+<div class="ai-usage-page">
+  <!-- Header -->
+  <div class="aiu-header">
+    <div class="aiu-header-left">
+      <span class="aiu-header-icon"><i class="pi pi-chart-line"></i></span>
+      <div>
+        <h2>AI Model Usage &amp; Cost Report</h2>
+        <p>Track tokens consumed, calculate model costs in USD &amp; INR, and export usage reports</p>
+      </div>
+    </div>
+    <div class="aiu-header-right" *ngIf="activeConfig() as cfg">
+      <span class="aiu-model-badge">
+        <i class="pi pi-microchip"></i>
+        {{ cfg.provider | uppercase }} &bull; {{ cfg.modelName }}
+      </span>
+      <span class="aiu-rate-badge">1 USD = ₹{{ cfg.usdToInrRate }}</span>
+    </div>
+  </div>
+
+  <!-- KPI Summary Strip -->
+  <div class="aiu-kpi-grid">
+    <div class="aiu-kpi-card is-blue">
+      <div>
+        <span class="aiu-kpi-label">Total AI Requests</span>
+        <div class="aiu-kpi-val">{{ totals().totalRequests | number }}</div>
+        <span class="aiu-kpi-sub">Avg {{ totals().avgTokensPerRequest | number }} tokens / call</span>
+      </div>
+      <span class="aiu-kpi-icon"><i class="pi pi-bolt"></i></span>
+    </div>
+
+    <div class="aiu-kpi-card is-purple">
+      <div>
+        <span class="aiu-kpi-label">Total Tokens Used</span>
+        <div class="aiu-kpi-val">{{ totals().totalTokens | number }}</div>
+        <span class="aiu-kpi-sub">In: {{ totals().promptTokens | number }} &bull; Out: {{ totals().completionTokens | number }}</span>
+      </div>
+      <span class="aiu-kpi-icon"><i class="pi pi-database"></i></span>
+    </div>
+
+    <div class="aiu-kpi-card is-green">
+      <div>
+        <span class="aiu-kpi-label">Total Cost (USD / INR)</span>
+        <div class="aiu-kpi-val">${{ totals().totalCostUsd | number:'1.4-4' }}</div>
+        <span class="aiu-kpi-sub">≈ ₹{{ totals().totalCostInr | number:'1.2-2' }}</span>
+      </div>
+      <span class="aiu-kpi-icon"><i class="pi pi-wallet"></i></span>
+    </div>
+
+    <div class="aiu-kpi-card is-orange">
+      <div>
+        <span class="aiu-kpi-label">Avg Cost / Request</span>
+        <div class="aiu-kpi-val">₹{{ totals().avgCostPerRequestInr | number:'1.2-4' }}</div>
+        <span class="aiu-kpi-sub">${{ totals().avgCostPerRequestUsd | number:'1.5-5' }} per call</span>
+      </div>
+      <span class="aiu-kpi-icon"><i class="pi pi-calculator"></i></span>
+    </div>
+  </div>
+
+  <!-- Historical Baseline Banner (Existing AI-Processed Circulars) -->
+  <div class="aiu-hist-banner" *ngIf="historicalEstimate() as h">
+    <div class="aiu-hist-left">
+      <i class="pi pi-info-circle"></i>
+      <div>
+        <strong>Historical DB Baseline (Before Live Logging):</strong>
+        <span>
+          {{ h.processedCirculars | number }} processed circulars ({{ h.aiTasks | number }} tasks) &rarr;
+          Est. <strong>{{ h.estimatedTotalTokens | number }}</strong> tokens &bull;
+          <strong>${{ h.estimatedCostUsd | number:'1.2-4' }}</strong> /
+          <strong>₹{{ h.estimatedCostInr | number:'1.2-2' }}</strong>
+        </span>
+        <small>{{ h.note }}</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="aiu-filter-bar">
+    <div class="aiu-field">
+      <label>From Date</label>
+      <input type="date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event)" />
+    </div>
+    <div class="aiu-field">
+      <label>To Date</label>
+      <input type="date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event)" />
+    </div>
+    <div class="aiu-field">
+      <label>Provider</label>
+      <p-select
+        [options]="providerOptions()"
+        [ngModel]="selectedProvider()"
+        (ngModelChange)="onProviderFilterChange($event)"
+        optionLabel="label"
+        optionValue="value"
+        appendTo="body"
+        styleClass="w-full"
+      ></p-select>
+    </div>
+    <div class="aiu-field">
+      <label>Model</label>
+      <p-select
+        [options]="modelFilterOptions()"
+        [ngModel]="selectedModel()"
+        (ngModelChange)="selectedModel.set($event)"
+        optionLabel="label"
+        optionValue="value"
+        appendTo="body"
+        styleClass="w-full"
+      ></p-select>
+    </div>
+    <div class="aiu-field">
+      <label>Operation</label>
+      <p-select
+        [options]="operationOptions()"
+        [ngModel]="selectedOperation()"
+        (ngModelChange)="selectedOperation.set($event)"
+        optionLabel="label"
+        optionValue="value"
+        appendTo="body"
+        styleClass="w-full"
+      ></p-select>
+    </div>
+    <div class="aiu-filter-actions">
+      <button pButton type="button" icon="pi pi-search" label="Find" size="small" [loading]="loading()" (click)="loadSummary()"></button>
+      <button pButton type="button" icon="pi pi-refresh" label="Reset" severity="secondary" outlined size="small" (click)="resetFilters()"></button>
+      <button pButton type="button" icon="pi pi-print" label="Print" severity="secondary" outlined size="small" (click)="printReport()"></button>
+      <button pButton type="button" icon="pi pi-file-excel" label="Excel" severity="success" outlined size="small" (click)="exportExcel()"></button>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="aiu-tabs">
+    <button type="button" [class.is-active]="activeTab() === 'models'" (click)="activeTab.set('models')">
+      <i class="pi pi-microchip"></i> Model Breakdown
+    </button>
+    <button type="button" [class.is-active]="activeTab() === 'operations'" (click)="activeTab.set('operations')">
+      <i class="pi pi-cog"></i> Operation Breakdown
+    </button>
+    <button type="button" [class.is-active]="activeTab() === 'logs'" (click)="activeTab.set('logs')">
+      <i class="pi pi-list"></i> Usage Log ({{ logs().length }})
+    </button>
+    <button type="button" [class.is-active]="activeTab() === 'calculator'" (click)="activeTab.set('calculator')">
+      <i class="pi pi-calculator"></i> Cost Calculator
+    </button>
+  </div>
+
+  <!-- TAB 1: Model Breakdown -->
+  <div class="aiu-card" *ngIf="activeTab() === 'models'">
+    <div class="aiu-card-head">
+      <h3>Model-wise Usage &amp; Cost</h3>
+      <span>Grouped by provider and model</span>
+    </div>
+    <div class="aiu-table-wrap">
+      <table class="aiu-table">
+        <thead>
+          <tr>
+            <th>Provider</th>
+            <th>Model Name</th>
+            <th class="text-right">Requests</th>
+            <th class="text-right">Input Tokens</th>
+            <th class="text-right">Output Tokens</th>
+            <th class="text-right">Total Tokens</th>
+            <th class="text-right">Cost (USD)</th>
+            <th class="text-right">Cost (INR)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let m of byModel()">
+            <td><span class="aiu-chip">{{ m.provider | uppercase }}</span></td>
+            <td class="font-semibold">{{ m.modelName }}</td>
+            <td class="text-right">{{ m.requests | number }}</td>
+            <td class="text-right">{{ m.promptTokens | number }}</td>
+            <td class="text-right">{{ m.completionTokens | number }}</td>
+            <td class="text-right font-semibold">{{ m.totalTokens | number }}</td>
+            <td class="text-right">${{ m.costUsd | number:'1.5-5' }}</td>
+            <td class="text-right font-semibold text-green-700">₹{{ m.costInr | number:'1.2-2' }}</td>
+          </tr>
+          <tr *ngIf="!loading() && byModel().length === 0">
+            <td colspan="8" class="aiu-empty-cell">No live AI calls recorded yet for the selected filters. New AI calls will automatically appear here.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 2: Operation Breakdown -->
+  <div class="aiu-card" *ngIf="activeTab() === 'operations'">
+    <div class="aiu-card-head">
+      <h3>Operation-wise Usage &amp; Cost</h3>
+      <span>Task extraction, amendment detection, circular chat, and comparisons</span>
+    </div>
+    <div class="aiu-table-wrap">
+      <table class="aiu-table">
+        <thead>
+          <tr>
+            <th>Operation</th>
+            <th class="text-right">Requests</th>
+            <th class="text-right">Input Tokens</th>
+            <th class="text-right">Output Tokens</th>
+            <th class="text-right">Total Tokens</th>
+            <th class="text-right">Cost (USD)</th>
+            <th class="text-right">Cost (INR)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let op of byOperation()">
+            <td class="font-semibold">{{ formatOperation(op.operation) }}</td>
+            <td class="text-right">{{ op.requests | number }}</td>
+            <td class="text-right">{{ op.promptTokens | number }}</td>
+            <td class="text-right">{{ op.completionTokens | number }}</td>
+            <td class="text-right font-semibold">{{ op.totalTokens | number }}</td>
+            <td class="text-right">${{ op.costUsd | number:'1.5-5' }}</td>
+            <td class="text-right font-semibold text-green-700">₹{{ op.costInr | number:'1.2-2' }}</td>
+          </tr>
+          <tr *ngIf="!loading() && byOperation().length === 0">
+            <td colspan="7" class="aiu-empty-cell">No operation records logged yet.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 3: Detailed Log -->
+  <div class="aiu-card" *ngIf="activeTab() === 'logs'">
+    <div class="aiu-card-head">
+      <h3>Detailed AI Usage Log</h3>
+      <span>Latest 500 AI calls with exact or estimated token counts</span>
+    </div>
+    <div class="aiu-table-wrap">
+      <table class="aiu-table">
+        <thead>
+          <tr>
+            <th>Date &amp; Time</th>
+            <th>Circular</th>
+            <th>Model</th>
+            <th>Operation</th>
+            <th class="text-right">Input</th>
+            <th class="text-right">Output</th>
+            <th class="text-right">Total</th>
+            <th class="text-right">USD</th>
+            <th class="text-right">INR</th>
+            <th class="text-center">Source</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of logs()">
+            <td class="white-space-nowrap">{{ formatDate(row.createdAt) }}</td>
+            <td class="white-space-nowrap">{{ row.circularRef }}</td>
+            <td class="white-space-nowrap">{{ row.modelName }}</td>
+            <td>{{ formatOperation(row.operation) }}</td>
+            <td class="text-right">{{ row.promptTokens | number }}</td>
+            <td class="text-right">{{ row.completionTokens | number }}</td>
+            <td class="text-right font-semibold">{{ row.totalTokens | number }}</td>
+            <td class="text-right">${{ row.costUsd | number:'1.5-5' }}</td>
+            <td class="text-right font-semibold">₹{{ row.costInr | number:'1.2-2' }}</td>
+            <td class="text-center">
+              <p-tag
+                [value]="row.isEstimated ? 'Estimated' : 'Exact'"
+                [severity]="row.isEstimated ? 'warn' : 'success'"
+                styleClass="text-xs font-bold"
+              ></p-tag>
+            </td>
+          </tr>
+          <tr *ngIf="!loading() && logs().length === 0">
+            <td colspan="10" class="aiu-empty-cell">No detailed usage logs recorded yet.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 4: Cost Calculator -->
+  <div class="aiu-card" *ngIf="activeTab() === 'calculator'">
+    <div class="aiu-card-head">
+      <h3>AI Cost Calculator</h3>
+      <span>Estimate monthly token usage and cost before processing circulars</span>
+    </div>
+    <div class="aiu-calc-grid">
+      <div class="aiu-calc-inputs">
+        <div class="aiu-calc-row-2">
+          <div class="aiu-field">
+            <label>Select Provider</label>
+            <p-select
+              [options]="calcProviderOptions()"
+              [ngModel]="calcProvider()"
+              (ngModelChange)="onCalcProviderChange($event)"
+              optionLabel="label"
+              optionValue="value"
+              appendTo="body"
+              styleClass="w-full"
+            ></p-select>
+          </div>
+          <div class="aiu-field">
+            <label>Select AI Model</label>
+            <p-select
+              [options]="calcModelOptions()"
+              [ngModel]="calcModel()"
+              (ngModelChange)="calcModel.set($event)"
+              optionLabel="label"
+              optionValue="value"
+              appendTo="body"
+              styleClass="w-full"
+            ></p-select>
+          </div>
+        </div>
+        <div class="aiu-calc-row-2">
+          <div class="aiu-field">
+            <label>Number of Circulars</label>
+            <p-inputNumber [ngModel]="calcCircularCount()" (ngModelChange)="calcCircularCount.set($event || 0)" [min]="0" styleClass="w-full"></p-inputNumber>
+          </div>
+          <div class="aiu-field">
+            <label>USD &rarr; INR Rate</label>
+            <p-inputNumber [ngModel]="calcUsdRate()" (ngModelChange)="calcUsdRate.set($event || 84.5)" [min]="1" [minFractionDigits]="1" [maxFractionDigits]="2" styleClass="w-full"></p-inputNumber>
+          </div>
+        </div>
+        <div class="aiu-calc-row-2">
+          <div class="aiu-field">
+            <label>Avg Input Tokens / Circular</label>
+            <p-inputNumber [ngModel]="calcInputTokensPerCircular()" (ngModelChange)="calcInputTokensPerCircular.set($event || 0)" [min]="0" styleClass="w-full"></p-inputNumber>
+          </div>
+          <div class="aiu-field">
+            <label>Avg Output Tokens / Circular</label>
+            <p-inputNumber [ngModel]="calcOutputTokensPerCircular()" (ngModelChange)="calcOutputTokensPerCircular.set($event || 0)" [min]="0" styleClass="w-full"></p-inputNumber>
+          </div>
+        </div>
+      </div>
+
+      <div class="aiu-calc-result">
+        <div class="aiu-calc-result-title">Estimated Total Cost</div>
+        <div class="aiu-calc-big">₹{{ calcResult().costInr | number:'1.2-2' }}</div>
+        <div class="aiu-calc-usd">${{ calcResult().costUsd | number:'1.4-4' }} USD</div>
+        <div class="aiu-calc-stats">
+          <div><span>Input Tokens</span><strong>{{ calcResult().totalInput | number }}</strong></div>
+          <div><span>Output Tokens</span><strong>{{ calcResult().totalOutput | number }}</strong></div>
+          <div><span>Total Tokens</span><strong>{{ calcResult().totalTokens | number }}</strong></div>
+          <div><span>Cost / Circular</span><strong>₹{{ calcResult().perCircularInr | number:'1.2-4' }}</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="aiu-table-wrap mt-3">
+      <table class="aiu-table">
+        <thead>
+          <tr>
+            <th>Provider</th>
+            <th>Model</th>
+            <th class="text-right">Input / 1M Tokens</th>
+            <th class="text-right">Output / 1M Tokens</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let p of pricingTable()">
+            <td><span class="aiu-chip">{{ p.provider | uppercase }}</span></td>
+            <td class="font-semibold">{{ p.model }}</td>
+            <td class="text-right">${{ p.inputPer1M | number:'1.2-2' }}</td>
+            <td class="text-right">${{ p.outputPer1M | number:'1.2-2' }}</td>
+            <td class="text-600">{{ p.notes || '-' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

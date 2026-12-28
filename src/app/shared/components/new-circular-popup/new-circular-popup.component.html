@@ -116,8 +116,18 @@
         </div>
       </div>
 
-      <div class="card-actions" *ngIf="item.fileUrl">
+      <div class="card-actions" *ngIf="item.fileUrl || (item.source === 'CIRCULAR' && item.circularId)">
         <p-button
+          *ngIf="item.source === 'CIRCULAR' && item.circularId"
+          label="Open in Circular Master"
+          icon="pi pi-eye"
+          size="small"
+          [outlined]="true"
+          severity="primary"
+          (click)="openInCircularMaster(item)"
+        />
+        <p-button
+          *ngIf="item.fileUrl"
           label="Open Attachment"
           icon="pi pi-external-link"
           size="small"

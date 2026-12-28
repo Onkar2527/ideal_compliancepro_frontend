@@ -36,6 +36,7 @@ export const routes: Routes = [
       { path: 'admin/task-headers', canActivate: [roleGuard('MASTERS')], loadComponent: () => import('./features/admin/task-headers.component').then(mod => mod.TaskHeadersComponent) },
       { path: 'admin/manage-assignments', canActivate: [roleGuard('ADMIN_ONLY')], loadComponent: () => import('./features/admin/manage-assignments/manage-assignments').then(mod => mod.ManageAssignmentsComponent) },
       { path: 'admin/holidays', canActivate: [roleGuard('ADMIN_ONLY')], loadComponent: () => import('./features/admin/holidays/holidays').then(mod => mod.HolidaysComponent) },
+      { path: 'admin/ai-usage', canActivate: [roleGuard('ADMIN_ONLY')], loadComponent: () => import('./features/admin/ai-usage/ai-usage.component').then(mod => mod.AiUsageComponent) },
       { path: 'admin/documents', loadComponent: () => import('./features/documents/documents.component').then(mod => mod.DocumentsComponent) },
       { path: 'admin/internal-circulars', redirectTo: 'admin/documents', pathMatch: 'full' },
       { path: 'internal-circulars', redirectTo: 'admin/documents', pathMatch: 'full' },

@@ -1776,3 +1776,169 @@ button:not(.p-button-icon-only):not(.icon-only-btn):not(.p-row-toggler):not(.p-c
 
 
 
+
+
+/* ── Global Dark Mode Fixes (.app-dark) for Teleported Drawers, Dialogs & Pills ── */
+.app-dark .circular-360-drawer .c360-kpi-modern .c360-kpi {
+  background: var(--surface-card, #18181b) !important;
+  border-color: var(--surface-border, #27272a) !important;
+  color: #f8fafc !important;
+}
+
+.app-dark .circular-360-drawer .c360-kpi-val {
+  color: #f8fafc !important;
+}
+
+.app-dark .circular-360-drawer .c360-kpi-label,
+.app-dark .circular-360-drawer .c360-kpi-sub {
+  color: #94a3b8 !important;
+}
+
+.app-dark .circular-360-drawer .kpi-blue.is-active {
+  background: rgba(37, 99, 235, 0.2) !important;
+  border-color: rgba(96, 165, 250, 0.5) !important;
+}
+
+.app-dark .circular-360-drawer .kpi-teal.is-active {
+  background: rgba(13, 148, 136, 0.2) !important;
+  border-color: rgba(45, 212, 191, 0.5) !important;
+}
+
+.app-dark .circular-360-drawer .kpi-purple.is-active {
+  background: rgba(124, 58, 237, 0.2) !important;
+  border-color: rgba(167, 139, 250, 0.5) !important;
+}
+
+.app-dark .circular-360-drawer .kpi-indigo.is-active {
+  background: rgba(79, 70, 229, 0.2) !important;
+  border-color: rgba(129, 140, 248, 0.5) !important;
+}
+
+.app-dark .circular-360-drawer .c360-panel,
+.app-dark .circular-360-drawer .c360-ts-card,
+.app-dark .circular-360-drawer .c360-am-card,
+.app-dark .circular-360-drawer .c360-ai-messages {
+  background: var(--surface-card, #18181b) !important;
+  border-color: var(--surface-border, #27272a) !important;
+  color: #f1f5f9 !important;
+}
+
+.app-dark .circular-360-drawer .c360-task-card,
+.app-dark .circular-360-drawer .c360-ts-task-row {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-color: var(--surface-border, #27272a) !important;
+  color: #f1f5f9 !important;
+}
+
+.app-dark .circular-360-drawer .c360-panel-head h6,
+.app-dark .circular-360-drawer .c360-task-desc,
+.app-dark .circular-360-drawer .c360-ts-name,
+.app-dark .circular-360-drawer .c360-ts-task-desc,
+.app-dark .circular-360-drawer .c360-am-title {
+  color: #f1f5f9 !important;
+}
+
+.app-dark .circular-360-drawer .c360-panel-head p,
+.app-dark .circular-360-drawer .c360-ts-branches,
+.app-dark .circular-360-drawer .c360-am-ref {
+  color: #94a3b8 !important;
+}
+
+.app-dark .circular-360-drawer .c360-pdf-btn,
+.app-dark .circular-360-drawer .c360-report-btn,
+.app-dark .circular-360-drawer .c360-ts-branch-pill {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(148, 163, 184, 0.3) !important;
+  color: #f1f5f9 !important;
+}
+
+.app-dark .circular-360-drawer .c360-icon-approve-btn {
+  background: rgba(34, 197, 94, 0.16) !important;
+  border-color: rgba(74, 222, 128, 0.4) !important;
+  color: #86efac !important;
+}
+
+.app-dark .circular-360-drawer .c360-chip-priority.prio-high {
+  background: rgba(234, 88, 12, 0.2) !important;
+  color: #fdba74 !important;
+  border-color: rgba(251, 146, 60, 0.4) !important;
+}
+
+.app-dark .circular-360-drawer .c360-chip-priority.prio-medium {
+  background: rgba(37, 99, 235, 0.2) !important;
+  color: #93c5fd !important;
+  border-color: rgba(96, 165, 250, 0.4) !important;
+}
+
+.app-dark .circular-360-drawer .c360-chip-priority.prio-low {
+  background: rgba(22, 163, 74, 0.2) !important;
+  color: #86efac !important;
+  border-color: rgba(74, 222, 128, 0.4) !important;
+}
+
+.app-dark .circular-360-drawer .c360-idx {
+  background: rgba(148, 163, 184, 0.16) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(148, 163, 184, 0.3) !important;
+}
+
+.app-dark .circular-360-drawer .c360-kpi-icon.icon-teal {
+  background: rgba(20, 184, 166, 0.18) !important;
+  color: #5eead4 !important;
+}
+
+.app-dark .circular-360-drawer .c360-kpi-icon.icon-purple {
+  background: rgba(168, 85, 247, 0.18) !important;
+  color: #d8b4fe !important;
+}
+
+.app-dark .circular-360-drawer .c360-kpi-icon.icon-indigo {
+  background: rgba(99, 102, 241, 0.18) !important;
+  color: #a5b4fc !important;
+}
+
+/* Circular Master & Task Master Dark Mode Pills */
+.app-dark .cm-chip-ref,
+.app-dark .cm-chip-cat,
+.app-dark .cm-nature-orig,
+.app-dark .tm-header-pill {
+  background: rgba(148, 163, 184, 0.14) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(148, 163, 184, 0.3) !important;
+}
+
+.app-dark .cm-chip-auth,
+.app-dark .tm-auth-pill,
+.app-dark .cm-task-pill.has-tasks {
+  background: rgba(59, 130, 246, 0.2) !important;
+  color: #93c5fd !important;
+  border-color: rgba(96, 165, 250, 0.38) !important;
+}
+
+.app-dark .cm-nature-amend {
+  background: rgba(245, 158, 11, 0.18) !important;
+  color: #fcd34d !important;
+  border-color: rgba(251, 191, 36, 0.38) !important;
+}
+
+.app-dark .cm-status-done {
+  background: rgba(34, 197, 94, 0.18) !important;
+  color: #86efac !important;
+  border-color: rgba(74, 222, 128, 0.38) !important;
+}
+
+.app-dark .task-stat-total.is-active,
+.app-dark .co-kpi-total.is-active {
+  background: rgba(37, 99, 235, 0.18) !important;
+  border-color: rgba(96, 165, 250, 0.45) !important;
+}
+
+.app-dark .task-stat-total.is-active .task-stat-label,
+.app-dark .co-kpi-card.is-active .co-kpi-label {
+  color: #94a3b8 !important;
+}
+
+.app-dark .task-stat-total.is-active .task-stat-value,
+.app-dark .co-kpi-card.is-active .co-kpi-value {
+  color: #f8fafc !important;
+}
