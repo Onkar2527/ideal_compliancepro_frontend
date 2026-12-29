@@ -37,6 +37,7 @@ export class LoginComponent {
   translationService = inject(OfflineTranslationService);
 
   bankName = this.config.bank_name || 'Compliance Pro Access';
+  showDemoButtons = Number(this.config.demo ?? 0) === 1 || this.config.demo === true || String(this.config.demo ?? '').toLowerCase() === 'true';
 
   username = '';
   password = '';
@@ -90,7 +91,7 @@ export class LoginComponent {
 
   @HostListener('document:keydown', ['$event'])
   handleKeyboardEvent(event: KeyboardEvent) {
-    if (event.ctrlKey && event.key.toLowerCase() === 'k') {
+    if (this.showDemoButtons && event.ctrlKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       this.quickLogin('ADMIN', 'Emp@2026');
     }
