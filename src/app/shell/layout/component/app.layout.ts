@@ -9,11 +9,12 @@ import { LayoutService } from '../service/layout.service';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { NewCircularPopupComponent } from '../../../shared/components/new-circular-popup/new-circular-popup.component';
+import { ComplianceChatbotComponent } from '../../../shared/components/compliance-chatbot/compliance-chatbot.component';
 
 @Component({
     selector: 'app-layout',
     standalone: true,
-    imports: [CommonModule, AppTopbar, AppSidebar, AppFooter, RouterModule, ToastModule, ConfirmDialogModule, NewCircularPopupComponent],
+    imports: [CommonModule, AppTopbar, AppSidebar, AppFooter, RouterModule, ToastModule, ConfirmDialogModule, NewCircularPopupComponent, ComplianceChatbotComponent],
     template: `<div class="layout-wrapper" [ngClass]="containerClass">
         <app-topbar></app-topbar>
         <app-sidebar></app-sidebar>
@@ -27,6 +28,7 @@ import { NewCircularPopupComponent } from '../../../shared/components/new-circul
         <p-toast position="top-right"></p-toast>
         <p-confirmDialog></p-confirmDialog>
         <app-new-circular-popup></app-new-circular-popup>
+        <app-compliance-chatbot></app-compliance-chatbot>
     </div> `
 })
 export class AppLayout {

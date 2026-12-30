@@ -1942,3 +1942,38 @@ button:not(.p-button-icon-only):not(.icon-only-btn):not(.p-row-toggler):not(.p-c
 .app-dark .co-kpi-card.is-active .co-kpi-value {
   color: #f8fafc !important;
 }
+
+/* Global overlay styling for Compliance Chatbot circular context dropdown */
+.cp-circular-select-panel {
+  z-index: 1200 !important;
+  width: 372px !important;
+  max-width: calc(100vw - 2.5rem) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22) !important;
+  border: 1px solid var(--surface-border, #cbd5e1) !important;
+  background: var(--surface-card, #ffffff) !important;
+  overflow: hidden !important;
+
+  .p-select-header {
+    padding: 0.5rem 0.6rem !important;
+    border-bottom: 1px solid var(--surface-border, #e2e8f0) !important;
+  }
+
+  .p-select-filter {
+    font-size: 0.78rem !important;
+    padding: 0.4rem 0.6rem !important;
+  }
+
+  .p-select-list-container {
+    max-height: 260px !important;
+  }
+
+  .p-select-option {
+    font-size: 0.78rem !important;
+    line-height: 1.35 !important;
+    padding: 0.5rem 0.65rem !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    border-bottom: 1px solid var(--surface-ground, #f1f5f9);
+  }
+}

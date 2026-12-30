@@ -70,6 +70,9 @@ export function clearSessionAuth(): void {
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(USER_KEY);
   sessionStorage.removeItem(NEW_CIRCULAR_POPUP_KEY);
+  Object.keys(sessionStorage)
+    .filter((k) => k.startsWith('compliance_chatbot_greeted'))
+    .forEach((k) => sessionStorage.removeItem(k));
 }
 
 @Injectable({

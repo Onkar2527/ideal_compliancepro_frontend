@@ -1,0 +1,313 @@
+<div #chatbotRoot class="cp-chatbot-root">
+  <!-- Proactive Login Greeting Bubble (shows once per session, auto-hides after 6s) -->
+  <div
+    *ngIf="showGreeting() && !isOpen()"
+    class="cp-greeting-bubble"
+    (click)="openFromGreeting()"
+    role="status"
+  >
+    <div class="cp-greeting-content">
+      <span class="cp-greeting-title">Compliance Assistant</span>
+      <span class="cp-greeting-text">{{ greetingText() }}</span>
+    </div>
+    <button
+      type="button"
+      class="cp-greeting-close"
+      (click)="dismissGreeting($event)"
+      aria-label="Dismiss greeting"
+    >
+      <i class="pi pi-times"></i>
+    </button>
+  </div>
+
+  <!-- Icon-only Floating Launcher Button -->
+  <button
+    type="button"
+    class="cp-chatbot-fab"
+    [class.is-open]="isOpen()"
+    (click)="toggleOpen()"
+    pTooltip="Compliance Assistant (Alt+A)"
+    tooltipPosition="left"
+    aria-label="Open Compliance Assistant"
+  >
+    <svg
+      *ngIf="!isOpen()"
+      width="26"
+      height="26"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M12 2L4 5.5V11.2C4 16.35 7.42 21.15 12 22.5C16.58 21.15 20 16.35 20 11.2V5.5L12 2Z"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linejoin="round"
+        fill="rgba(255,255,255,0.14)"
+      />
+      <path
+        d="M8.5 12.2L10.9 14.6L15.8 9.6"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+    <i *ngIf="isOpen()" class="pi pi-times"></i>
+    <span class="cp-fab-pulse" *ngIf="!isOpen()"></span>
+  </button>
+
+  <!-- Floating Chat Panel -->
+  <section
+    *ngIf="isOpen()"
+    class="cp-chatbot-panel"
+    [class.is-expanded]="isExpanded()"
+    role="dialog"
+    aria-label="Compliance Pro Assistant"
+  >
+  <!-- Header -->
+  <header class="cp-chatbot-header">
+    <div class="cp-header-info">
+      <div class="cp-header-avatar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2L4 5.5V11.2C4 16.35 7.42 21.15 12 22.5C16.58 21.15 20 16.35 20 11.2V5.5L12 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M8.5 12.2L10.9 14.6L15.8 9.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="cp-header-titles">
+        <div class="cp-header-title">Compliance Assistant</div>
+        <div class="cp-header-subtitle">
+          <span class="cp-status-dot"></span>
+          {{ activeModelLabel() }} · {{ roleLabel() }}
+        </div>
+      </div>
+    </div>
+    <div class="cp-header-actions">
+      <button
+        type="button"
+        class="cp-icon-btn"
+        (click)="clearChat()"
+        pTooltip="Clear chat"
+        tooltipPosition="bottom"
+      >
+        <i class="pi pi-trash"></i>
+      </button>
+      <button
+        type="button"
+        class="cp-icon-btn"
+        (click)="toggleExpand()"
+        [pTooltip]="isExpanded() ? 'Compact view' : 'Expand view'"
+        tooltipPosition="bottom"
+      >
+        <i class="pi" [ngClass]="isExpanded() ? 'pi-window-minimize' : 'pi-window-maximize'"></i>
+      </button>
+      <button
+        type="button"
+        class="cp-icon-btn"
+        (click)="toggleOpen()"
+        pTooltip="Close (Esc)"
+        tooltipPosition="bottom"
+      >
+        <i class="pi pi-times"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Optional Circular Context Picker (inline dropdown — never clips or hides behind panel) -->
+  <div class="cp-context-bar">
+    <i class="pi pi-file-pdf cp-context-icon"></i>
+    <div class="cp-picker-container">
+      <button
+        type="button"
+        class="cp-picker-trigger"
+        (click)="toggleCircularPicker($event)"
+        [attr.aria-expanded]="pickerOpen()"
+      >
+        <span class="cp-picker-text" [class.is-placeholder]="!selectedCircularId()">
+          {{ selectedCircularLabel() || 'Ask across app data, or pick a circular...' }}
+        </span>
+        <i
+          *ngIf="selectedCircularId()"
+          class="pi pi-times cp-picker-clear"
+          (click)="clearCircularSelection($event)"
+          pTooltip="Clear selected circular"
+          tooltipPosition="bottom"
+        ></i>
+        <i class="pi" [ngClass]="pickerOpen() ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+      </button>
+
+      <div class="cp-picker-menu" *ngIf="pickerOpen()" (click)="$event.stopPropagation()">
+        <div class="cp-picker-search-wrap">
+          <i class="pi pi-search"></i>
+          <input
+            type="text"
+            class="cp-picker-search"
+            [ngModel]="pickerSearch()"
+            (ngModelChange)="pickerSearch.set($event)"
+            placeholder="Search circular by title or ref no..."
+            autofocus
+          />
+        </div>
+        <div class="cp-picker-list">
+          <button
+            type="button"
+            class="cp-picker-item is-all"
+            [class.is-selected]="!selectedCircularId()"
+            (click)="selectCircularFromPicker(null)"
+          >
+            <i class="pi pi-globe"></i>
+            <span>All App Data (General Search)</span>
+          </button>
+          <button
+            type="button"
+            class="cp-picker-item"
+            *ngFor="let opt of filteredCircularOptions()"
+            [class.is-selected]="selectedCircularId() === opt.id"
+            (click)="selectCircularFromPicker(opt.id)"
+          >
+            <span class="cp-picker-item-ref" *ngIf="opt.ref">{{ opt.ref }}</span>
+            <span class="cp-picker-item-title">{{ opt.title }}</span>
+          </button>
+          <div class="cp-picker-empty" *ngIf="!filteredCircularOptions().length">
+            No matching circulars found.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Messages Stream -->
+  <div #messagesContainer class="cp-chatbot-messages">
+    <div
+      *ngFor="let msg of messages()"
+      class="cp-msg-row"
+      [ngClass]="msg.role === 'user' ? 'is-user' : 'is-assistant'"
+    >
+      <div class="cp-msg-avatar" *ngIf="msg.role === 'assistant'">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2L4 5.5V11.2C4 16.35 7.42 21.15 12 22.5C16.58 21.15 20 16.35 20 11.2V5.5L12 2Z" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+          <path d="M8.5 12.2L10.9 14.6L15.8 9.6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="cp-msg-bubble">
+        <div class="cp-msg-source" *ngIf="msg.role === 'assistant' && msg.sourceLabel">
+          <i class="pi pi-shield"></i>
+          <span>{{ msg.sourceLabel }}</span>
+        </div>
+
+        <!-- Optional reasoning block -->
+        <div class="cp-thoughts" *ngIf="msg.thoughts">
+          <button type="button" class="cp-thoughts-toggle" (click)="toggleThoughts(msg.id)">
+            <i class="pi" [ngClass]="msg.showThoughts ? 'pi-chevron-down' : 'pi-chevron-right'"></i>
+            {{ msg.showThoughts ? 'Hide reasoning' : 'Show reasoning' }}
+          </button>
+          <div class="cp-thoughts-body" *ngIf="msg.showThoughts">{{ msg.thoughts }}</div>
+        </div>
+
+        <div class="cp-msg-text" [innerHTML]="formatMessageText(msg.text)"></div>
+
+        <!-- Citations -->
+        <div class="cp-citations" *ngIf="msg.citations?.length">
+          <button
+            type="button"
+            class="cp-citation-chip"
+            *ngFor="let c of msg.citations"
+            (click)="openCitation(c)"
+            [pTooltip]="c.sublabel || c.label"
+            tooltipPosition="top"
+          >
+            <i class="pi pi-link"></i>
+            <span>{{ c.label }}</span>
+          </button>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="cp-actions" *ngIf="msg.actions?.length">
+          <button
+            type="button"
+            class="cp-action-btn"
+            *ngFor="let act of msg.actions"
+            (click)="executeAction(act)"
+          >
+            <i [class]="act.icon"></i>
+            <span>{{ act.label }}</span>
+          </button>
+        </div>
+
+        <!-- Footer: Timestamp + Feedback -->
+        <div class="cp-msg-footer">
+          <span class="cp-msg-time">{{ msg.timestamp | date: 'shortTime' }}</span>
+          <div class="cp-feedback" *ngIf="msg.role === 'assistant'">
+            <button
+              type="button"
+              class="cp-fb-btn"
+              [class.is-active]="msg.feedback === 'up'"
+              (click)="setFeedback(msg.id, 'up')"
+              aria-label="Helpful"
+            >
+              <i class="pi pi-thumbs-up"></i>
+            </button>
+            <button
+              type="button"
+              class="cp-fb-btn"
+              [class.is-active]="msg.feedback === 'down'"
+              (click)="setFeedback(msg.id, 'down')"
+              aria-label="Not helpful"
+            >
+              <i class="pi pi-thumbs-down"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Typing Indicator -->
+    <div class="cp-msg-row is-assistant" *ngIf="isLoading()">
+      <div class="cp-msg-bubble cp-typing-bubble">
+        <span class="cp-dot"></span>
+        <span class="cp-dot"></span>
+        <span class="cp-dot"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Prompt Chips -->
+  <div class="cp-quick-prompts">
+    <button
+      type="button"
+      class="cp-chip-btn"
+      *ngFor="let p of quickPrompts()"
+      [disabled]="isLoading()"
+      (click)="runQuickPrompt(p)"
+    >
+      <i [class]="p.icon"></i>
+      <span>{{ p.label }}</span>
+    </button>
+  </div>
+
+  <!-- Input Area -->
+  <footer class="cp-chatbot-footer">
+    <div class="cp-input-box">
+      <textarea
+        #chatInput
+        rows="1"
+        class="cp-input"
+        [ngModel]="inputText()"
+        (ngModelChange)="inputText.set($event)"
+        (keydown)="onKeyDown($event)"
+        [placeholder]="selectedCircularId() ? 'Ask about the selected circular...' : 'Ask about circulars, tasks, docs, holidays...'"
+      ></textarea>
+      <button
+        type="button"
+        class="cp-send-btn"
+        [disabled]="!inputText().trim() || isLoading()"
+        (click)="sendMessage()"
+        aria-label="Send message"
+      >
+        <i class="pi" [ngClass]="isLoading() ? 'pi-spin pi-spinner' : 'pi-arrow-up'"></i>
+      </button>
+    </div>
+  </footer>
+</section>
+</div>

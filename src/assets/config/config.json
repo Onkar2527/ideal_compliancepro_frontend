@@ -1,6 +1,6 @@
 {
   "company_uuid4": "from_config",
-  "apiUrl": "https://ndvscomplianceprobackend.kredpool.ai",
+  "apiUrl": "http://localhost:3580",
   "assureProLoginUrl": "http://localhost:4200/#/login",
   "bank_name": "Nasikroad Deolali Vyapari Sahakari Bank Ltd.",
   "cco_task_set_access": 0,

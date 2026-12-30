@@ -362,15 +362,20 @@ export class CircularChatComponent implements OnInit, OnDestroy, AfterViewChecke
           ]);
           this.shouldScrollToBottom = true;
         },
-        error: () => {
+        error: (err) => {
           const elapsed = Math.floor((Date.now() - startTime) / 1000);
           this.stopTimers();
           this.isTyping.set(false);
+          const backendMsg =
+            err?.error?.message ||
+            err?.error?.error ||
+            err?.message ||
+            'Unknown error';
           this.messages.update((msgs) => [
             ...msgs,
             {
               role: 'ai',
-              content: 'Sorry, I encountered an error connecting to the AI service. Please check that Ollama is running.',
+              content: `Sorry, I encountered an error calling the AI service: ${backendMsg}`,
               elapsed,
               timestamp: new Date(),
             },
