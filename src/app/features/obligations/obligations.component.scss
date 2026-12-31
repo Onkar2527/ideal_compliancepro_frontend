@@ -1,0 +1,330 @@
+.obl-page-card {
+  padding: 1.25rem;
+}
+
+.obl-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.obl-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.obl-header-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0f2c4c, #1d4ed8);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+}
+
+.obl-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.obl-subtitle {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  color: var(--text-color-secondary, #64748b);
+}
+
+.obl-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.obl-kpi-card {
+  border: 1px solid var(--surface-border, #e2e8f0);
+  background: var(--surface-card, #ffffff);
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+  }
+
+  &.is-success { border-left: 4px solid #16a34a; }
+  &.is-warn { border-left: 4px solid #d97706; }
+  &.is-danger { border-left: 4px solid #dc2626; }
+}
+
+.obl-kpi-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-color-secondary, #64748b);
+  text-transform: uppercase;
+}
+
+.obl-kpi-value {
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--text-color, #0f172a);
+}
+
+.obl-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  align-items: center;
+}
+
+.obl-search {
+  flex: 1;
+  min-width: 220px;
+}
+
+:host ::ng-deep .obl-filter-select {
+  min-width: 150px;
+}
+
+.obl-loading,
+.obl-empty {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: var(--text-color-secondary, #64748b);
+
+  i {
+    font-size: 2rem;
+    margin-bottom: 0.5rem;
+    opacity: 0.6;
+  }
+
+  h6 {
+    margin: 0.25rem 0;
+    font-weight: 600;
+    color: var(--text-color, #1e293b);
+  }
+}
+
+.obl-table-wrap {
+  overflow-x: auto;
+}
+
+.obl-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+
+  th {
+    text-align: left;
+    padding: 0.65rem 0.7rem;
+    background: var(--surface-ground, #f8fafc);
+    border-bottom: 2px solid var(--surface-border, #e2e8f0);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    color: var(--text-color-secondary, #64748b);
+  }
+
+  td {
+    padding: 0.75rem 0.7rem;
+    border-bottom: 1px solid var(--surface-border, #e2e8f0);
+    vertical-align: top;
+  }
+}
+
+.obl-code {
+  font-weight: 700;
+  font-size: 0.74rem;
+  color: #1b497a;
+}
+
+.obl-ref {
+  font-size: 0.72rem;
+  color: var(--text-color-secondary, #475569);
+  margin-top: 0.15rem;
+}
+
+.obl-auth {
+  font-size: 0.68rem;
+  color: var(--text-color-secondary, #94a3b8);
+}
+
+.obl-item-title {
+  font-weight: 600;
+  color: var(--text-color, #0f172a);
+  margin-bottom: 0.2rem;
+}
+
+.obl-item-text {
+  color: var(--text-color-secondary, #334155);
+  line-height: 1.45;
+  margin-bottom: 0.4rem;
+}
+
+.obl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.obl-task-pill {
+  font-size: 0.7rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: var(--surface-ground, #f1f5f9);
+  color: var(--text-color-secondary, #475569);
+}
+
+.obl-source-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: #dbeafe;
+  }
+}
+
+.obl-cite-status {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.68rem;
+  margin-top: 0.3rem;
+  color: #d97706;
+
+  &.is-verified {
+    color: #16a34a;
+  }
+}
+
+.obl-dept { font-weight: 600; font-size: 0.78rem; }
+.obl-freq { font-size: 0.72rem; color: var(--text-color-secondary, #64748b); }
+.obl-deadline { font-size: 0.7rem; color: #b91c1c; margin-top: 0.15rem; }
+
+.obl-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.obl-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1rem;
+  font-size: 0.8rem;
+  color: var(--text-color-secondary, #64748b);
+}
+
+.obl-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.25rem 0.75rem 1.25rem;
+}
+
+:host ::ng-deep .p-drawer-content {
+  padding: 0.75rem 1.25rem !important;
+}
+
+.obl-drawer-meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.obl-drawer-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.obl-drawer-circular {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-color-secondary, #475569);
+}
+
+.obl-section label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-color-secondary, #64748b);
+  margin-bottom: 0.35rem;
+}
+
+.obl-box {
+  padding: 0.75rem;
+  border-radius: 10px;
+  background: var(--surface-ground, #f8fafc);
+  border: 1px solid var(--surface-border, #e2e8f0);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.obl-excerpt {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-left: 4px solid #d97706;
+  background: #fffbeb;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #1e293b;
+
+  &.is-verified {
+    border-left-color: #16a34a;
+    background: #f0fdf4;
+  }
+}
+
+.obl-drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.obl-form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.obl-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.obl-field label {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}

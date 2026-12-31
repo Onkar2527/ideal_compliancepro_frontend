@@ -18,6 +18,7 @@ export const routes: Routes = [
       { path: '', redirectTo: 'home', pathMatch: 'full' },
       { path: 'home', loadComponent: () => import('./features/dashboard/dashboard').then(mod => mod.Dashboard) },
       { path: 'circulars', canActivate: [roleGuard('MASTERS')], loadComponent: () => import('./features/circulars/circulars.component').then(mod => mod.CircularsComponent) },
+      { path: 'obligations', canActivate: [roleGuard('MASTERS')], loadComponent: () => import('./features/obligations/obligations.component').then(mod => mod.ObligationsComponent) },
       { path: 'circulars/:id/chat', canActivate: [roleGuard('MASTERS')], loadComponent: () => import('./features/circulars/circular-chat.component').then(m => m.CircularChatComponent) },
       { path: 'tasks', canActivate: [roleGuard('MASTERS')], loadComponent: () => import('./features/tasks/tasks.component').then(mod => mod.TasksComponent) },
       { path: 'assignments', canActivate: [roleGuard('ASSIGNMENTS_LIST')], loadComponent: () => import('./features/assignments/assignments').then(mod => mod.AssignmentsComponent) },

@@ -1,0 +1,316 @@
+<p-toast position="top-right"></p-toast>
+
+<div class="card obl-page-card">
+  <!-- Header -->
+  <div class="obl-header">
+    <div class="obl-title-group">
+      <div class="obl-header-icon">
+        <i class="pi pi-bookmark"></i>
+      </div>
+      <div>
+        <h5 class="obl-title">Obligation Library</h5>
+        <p class="obl-subtitle">
+          Every regulatory circular broken into structured obligations, each linked to its exact source paragraph and PDF page
+        </p>
+      </div>
+    </div>
+    <div class="flex gap-2 align-items-center flex-wrap" *ngIf="isAdminOrCco(); else verifiedOnlyNotice">
+      <button
+        pButton
+        type="button"
+        [label]="backfilling() ? 'Extracting with AI...' : 'Generate This Month (AI)'"
+        [icon]="backfilling() ? 'pi pi-spin pi-spinner' : 'pi pi-bolt'"
+        class="p-button-sm p-button-outlined"
+        [disabled]="backfilling()"
+        (click)="generateThisMonthObligations()"
+        pTooltip="Run AI extraction on up to 5 circulars published this month that have no obligations yet"
+        tooltipPosition="bottom"
+      ></button>
+      <button
+        pButton
+        type="button"
+        label="Add Obligation"
+        icon="pi pi-plus"
+        class="p-button-sm"
+        (click)="openCreateDialog()"
+      ></button>
+    </div>
+    <ng-template #verifiedOnlyNotice>
+      <p-tag value="Showing CCO-Verified Obligations Only" severity="success" icon="pi pi-shield"></p-tag>
+    </ng-template>
+  </div>
+
+  <!-- KPI Strip -->
+  <div class="obl-kpi-grid">
+    <button type="button" class="obl-kpi-card" (click)="filterByStat('all')">
+      <span class="obl-kpi-label">Total Obligations</span>
+      <span class="obl-kpi-value">{{ stats().total }}</span>
+    </button>
+    <button type="button" class="obl-kpi-card is-success" (click)="filterByStat('verified')">
+      <span class="obl-kpi-label">CCO Verified</span>
+      <span class="obl-kpi-value">{{ stats().co_verified }}</span>
+    </button>
+    <button type="button" class="obl-kpi-card is-warn" *ngIf="isAdminOrCco()" (click)="filterByStat('review')">
+      <span class="obl-kpi-label">Needs Review</span>
+      <span class="obl-kpi-value">{{ stats().needs_review }}</span>
+    </button>
+    <button type="button" class="obl-kpi-card is-danger" (click)="filterByStat('cbs')">
+      <span class="obl-kpi-label">CBS / IT Changes</span>
+      <span class="obl-kpi-value">{{ stats().cbs_changes }}</span>
+    </button>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="obl-filter-bar">
+    <input
+      pInputText
+      type="text"
+      class="obl-search"
+      [(ngModel)]="search"
+      (keyup.enter)="applyFilters()"
+      placeholder="Search obligation text, code, paragraph, or circular..."
+    />
+    <p-select
+      [options]="authorities()"
+      [(ngModel)]="selectedAuthorityId"
+      (ngModelChange)="applyFilters()"
+      optionLabel="name"
+      optionValue="id"
+      [showClear]="true"
+      placeholder="Authority"
+      styleClass="obl-filter-select"
+    ></p-select>
+    <p-select
+      [options]="taskHeaders()"
+      [(ngModel)]="selectedHeaderId"
+      (ngModelChange)="applyFilters()"
+      optionLabel="name"
+      optionValue="id"
+      [showClear]="true"
+      placeholder="Department"
+      styleClass="obl-filter-select"
+    ></p-select>
+    <p-select
+      *ngIf="isAdminOrCco()"
+      [options]="statusOptions"
+      [(ngModel)]="selectedStatus"
+      (ngModelChange)="applyFilters()"
+      optionLabel="label"
+      optionValue="value"
+      [showClear]="true"
+      placeholder="Verification"
+      styleClass="obl-filter-select"
+    ></p-select>
+    <p-select
+      [options]="priorityOptions"
+      [(ngModel)]="selectedPriority"
+      (ngModelChange)="applyFilters()"
+      optionLabel="label"
+      optionValue="value"
+      [showClear]="true"
+      placeholder="Priority"
+      styleClass="obl-filter-select"
+    ></p-select>
+    <button pButton type="button" icon="pi pi-search" class="p-button-sm" (click)="applyFilters()"></button>
+    <button pButton type="button" icon="pi pi-filter-slash" class="p-button-sm p-button-outlined p-button-secondary" (click)="clearFilters()" pTooltip="Clear filters"></button>
+  </div>
+
+  <!-- Obligation Cards / Table -->
+  <div class="obl-loading" *ngIf="loading()">
+    <i class="pi pi-spin pi-spinner"></i> Loading obligations...
+  </div>
+
+  <div class="obl-empty" *ngIf="!loading() && obligations().length === 0">
+    <i class="pi pi-bookmark"></i>
+    <h6>No obligations found yet</h6>
+    <p>Upload or reprocess a circular to automatically extract paragraph-linked obligations, or click <strong>Add Obligation</strong>.</p>
+  </div>
+
+  <div class="obl-table-wrap" *ngIf="!loading() && obligations().length > 0">
+    <table class="obl-table">
+      <thead>
+        <tr>
+          <th style="width: 145px;">Code & Ref</th>
+          <th>Obligation Statement</th>
+          <th style="width: 165px;">Source Paragraph</th>
+          <th style="width: 130px;">Dept / Freq</th>
+          <th style="width: 120px;">Status</th>
+          <th style="width: 140px;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let obl of obligations()">
+          <td>
+            <div class="obl-code">{{ obl.obligation_code || 'OBL-' + obl.id }}</div>
+            <div class="obl-ref">{{ obl.circular_reference_no || 'Circular #' + obl.circular_id }}</div>
+            <div class="obl-auth">{{ obl.authority_name || 'RBI' }}</div>
+          </td>
+          <td>
+            <div class="obl-item-title">{{ obl.title || 'Compliance Obligation' }}</div>
+            <div class="obl-item-text">{{ obl.obligation_text }}</div>
+            <div class="obl-tags">
+              <p-tag [value]="obl.priority || 'Medium'" [severity]="getPrioritySeverity(obl.priority)"></p-tag>
+              <p-tag *ngIf="obl.requires_cbs_change" value="CBS Change" severity="danger" icon="pi pi-server"></p-tag>
+              <span class="obl-task-pill" *ngIf="obl.task_count">{{ obl.task_count }} task(s)</span>
+            </div>
+          </td>
+          <td>
+            <button
+              type="button"
+              class="obl-source-chip"
+              (click)="openSourceDrawer(obl)"
+              pTooltip="View source excerpt & PDF"
+              tooltipPosition="top"
+            >
+              <i class="pi pi-file-pdf"></i>
+              <span>
+                {{ obl.source_paragraph || 'View Source' }}
+                <ng-container *ngIf="obl.source_page"> · p.{{ obl.source_page }}</ng-container>
+              </span>
+            </button>
+            <div class="obl-cite-status" [class.is-verified]="obl.citation_verified">
+              <i class="pi" [ngClass]="obl.citation_verified ? 'pi-check-circle' : 'pi-exclamation-circle'"></i>
+              {{ obl.citation_verified ? 'Quote verified in PDF' : 'Check source text' }}
+            </div>
+          </td>
+          <td>
+            <div class="obl-dept">{{ obl.header_name || 'Unassigned' }}</div>
+            <div class="obl-freq">{{ obl.frequency || 'One-time' }}</div>
+            <div class="obl-deadline" *ngIf="obl.deadline_text">{{ obl.deadline_text }}</div>
+          </td>
+          <td>
+            <p-tag [value]="getStatusLabel(obl.verification_status)" [severity]="getStatusSeverity(obl.verification_status)"></p-tag>
+          </td>
+          <td>
+            <div class="obl-row-actions">
+              <button pButton type="button" icon="pi pi-eye" class="p-button-text p-button-sm" pTooltip="Inspect source" (click)="openSourceDrawer(obl)"></button>
+              <button pButton type="button" icon="pi pi-check" class="p-button-text p-button-success p-button-sm" pTooltip="Mark CCO Verified" *ngIf="isCco() && obl.verification_status !== 'CCO_VERIFIED' && obl.verification_status !== 'CO_VERIFIED'" (click)="verifyObligation(obl, 'CCO_VERIFIED')"></button>
+              <button pButton type="button" icon="pi pi-pencil" class="p-button-text p-button-sm" pTooltip="Edit" *ngIf="isAdminOrCco()" (click)="openEditDialog(obl)"></button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  <div class="obl-pagination" *ngIf="totalRecords() > limit">
+    <span class="obl-page-info">Page {{ page }} · {{ totalRecords() }} total</span>
+    <div class="flex gap-2">
+      <button pButton type="button" label="Prev" icon="pi pi-chevron-left" class="p-button-sm p-button-outlined" [disabled]="page <= 1" (click)="prevPage()"></button>
+      <button pButton type="button" label="Next" icon="pi pi-chevron-right" iconPos="right" class="p-button-sm p-button-outlined" [disabled]="page * limit >= totalRecords()" (click)="nextPage()"></button>
+    </div>
+  </div>
+</div>
+
+<!-- Source Paragraph Drawer -->
+<p-drawer
+  [visible]="sourceDrawerOpen()"
+  (visibleChange)="sourceDrawerOpen.set($event)"
+  position="right"
+  [style]="{ width: '34rem', maxWidth: '95vw' }"
+  header="Source Paragraph & Verification"
+>
+  <ng-container *ngIf="selectedObligation() as obl">
+    <div class="obl-drawer-body">
+      <div class="obl-drawer-meta">
+        <span class="obl-code">{{ obl.obligation_code }}</span>
+        <p-tag [value]="getStatusLabel(obl.verification_status)" [severity]="getStatusSeverity(obl.verification_status)"></p-tag>
+      </div>
+
+      <h6 class="obl-drawer-title">{{ obl.title || 'Compliance Obligation' }}</h6>
+      <p class="obl-drawer-circular">
+        <strong>{{ obl.circular_reference_no }}</strong> — {{ obl.circular_title }}
+      </p>
+
+      <div class="obl-section">
+        <label>Structured Obligation</label>
+        <div class="obl-box">{{ obl.obligation_text }}</div>
+      </div>
+
+      <div class="obl-section">
+        <label>
+          Source Reference:
+          <strong>{{ obl.source_paragraph || 'Not tagged' }}</strong>
+          <span *ngIf="obl.source_page"> · Page {{ obl.source_page }}</span>
+        </label>
+        <blockquote class="obl-excerpt" [class.is-verified]="obl.citation_verified">
+          {{ obl.source_excerpt || 'No verbatim excerpt stored yet. Click Edit to attach the exact source paragraph quote.' }}
+        </blockquote>
+        <div class="obl-cite-status" [class.is-verified]="obl.citation_verified">
+          <i class="pi" [ngClass]="obl.citation_verified ? 'pi-check-circle' : 'pi-exclamation-triangle'"></i>
+          {{ obl.citation_verified ? 'Verified verbatim match inside circular PDF' : 'Manual verification recommended' }}
+        </div>
+      </div>
+
+      <div class="obl-drawer-actions">
+        <button pButton type="button" label="Open PDF at Page {{ obl.source_page || 1 }}" icon="pi pi-file-pdf" class="p-button-sm" [disabled]="!obl.circular_pdf_url" (click)="openPdfAtPage(obl)"></button>
+        <button pButton type="button" label="Mark CCO Verified" icon="pi pi-check" class="p-button-sm p-button-success" *ngIf="isCco() && obl.verification_status !== 'CCO_VERIFIED' && obl.verification_status !== 'CO_VERIFIED'" (click)="verifyObligation(obl, 'CCO_VERIFIED')"></button>
+        <button pButton type="button" label="Flag Clarification" icon="pi pi-flag" class="p-button-sm p-button-warning p-button-outlined" *ngIf="isCco()" (click)="verifyObligation(obl, 'NEEDS_CLARIFICATION')"></button>
+        <button pButton type="button" label="Ask AI" icon="pi pi-comments" class="p-button-sm p-button-outlined" (click)="askAiAboutObligation(obl)"></button>
+      </div>
+    </div>
+  </ng-container>
+</p-drawer>
+
+<!-- Add / Edit Obligation Dialog -->
+<p-dialog
+  [visible]="editDialogOpen()"
+  (visibleChange)="editDialogOpen.set($event)"
+  [modal]="true"
+  [style]="{ width: '38rem', maxWidth: '95vw' }"
+  [header]="editingId ? 'Edit Obligation' : 'Add Obligation'"
+>
+  <div class="obl-form-grid">
+    <div class="obl-field">
+      <label>Circular *</label>
+      <p-select
+        [options]="circularOptions()"
+        [(ngModel)]="formModel.circular_id"
+        optionLabel="label"
+        optionValue="id"
+        [filter]="true"
+        filterBy="label"
+        placeholder="Select circular"
+        styleClass="w-full"
+        appendTo="body"
+      ></p-select>
+    </div>
+    <div class="obl-field">
+      <label>Short Title</label>
+      <input pInputText [(ngModel)]="formModel.title" class="w-full" placeholder="e.g. Monthly KYC Exception Review" />
+    </div>
+    <div class="obl-field">
+      <label>Obligation Statement *</label>
+      <textarea pTextarea rows="3" [(ngModel)]="formModel.obligation_text" class="w-full" placeholder="Clear regulatory duty required from the bank..."></textarea>
+    </div>
+    <div class="obl-row-2">
+      <div class="obl-field">
+        <label>Source Paragraph / Clause</label>
+        <input pInputText [(ngModel)]="formModel.source_paragraph" class="w-full" placeholder="e.g. Para 4.2(b)" />
+      </div>
+      <div class="obl-field">
+        <label>Source Page #</label>
+        <input pInputText type="number" [(ngModel)]="formModel.source_page" class="w-full" placeholder="e.g. 3" />
+      </div>
+    </div>
+    <div class="obl-field">
+      <label>Verbatim Source Excerpt (Quote from PDF)</label>
+      <textarea pTextarea rows="2" [(ngModel)]="formModel.source_excerpt" class="w-full" placeholder="Paste the exact sentence from the circular..."></textarea>
+    </div>
+    <div class="obl-row-2">
+      <div class="obl-field">
+        <label>Department</label>
+        <p-select [options]="taskHeaders()" [(ngModel)]="formModel.department_header_id" optionLabel="name" optionValue="id" [showClear]="true" placeholder="Department" styleClass="w-full" appendTo="body"></p-select>
+      </div>
+      <div class="obl-field">
+        <label>Priority</label>
+        <p-select [options]="priorityOptions" [(ngModel)]="formModel.priority" optionLabel="label" optionValue="value" styleClass="w-full" appendTo="body"></p-select>
+      </div>
+    </div>
+  </div>
+  <ng-template pTemplate="footer">
+    <button pButton type="button" label="Cancel" class="p-button-text" (click)="editDialogOpen.set(false)"></button>
+    <button pButton type="button" label="Save" icon="pi pi-check" (click)="saveObligation()"></button>
+  </ng-template>
+</p-dialog>

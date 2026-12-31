@@ -186,6 +186,12 @@ export class AppMenu implements OnInit {
         routerLinkActiveOptions: { paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' }
       });
       masterItems.push({
+        label: 'Obligation Library',
+        icon: 'pi pi-fw pi-bookmark',
+        routerLink: ['/obligations'],
+        routerLinkActiveOptions: { paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' }
+      });
+      masterItems.push({
         label: 'Task Master',
         icon: 'pi pi-fw pi-check-square',
         routerLink: ['/tasks'],
