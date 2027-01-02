@@ -11,6 +11,14 @@
         </p>
       </div>
     </div>
+    <div class="flex align-items-center gap-2 flex-wrap">
+      <p-tag
+        *ngIf="bankProfileLabel()"
+        [value]="'Profile: ' + bankProfileLabel()"
+        severity="info"
+        icon="pi pi-building-columns"
+      ></p-tag>
+    </div>
   </div>
 
   <!-- Authority-wise Clickable KPI Summary Strip -->
@@ -93,6 +101,19 @@
             filterBy="name"
             [showClear]="true"
             placeholder="Authority"
+            class="w-12rem"
+            styleClass="h-2.5rem flex align-items-center"
+          ></p-select>
+
+          <!-- Filter: Applicability -->
+          <p-select
+            [options]="applicabilityFilterOptions"
+            [ngModel]="selectedApplicabilityFilter()"
+            (ngModelChange)="selectedApplicabilityFilter.set($event); handleApplicabilityFilterChange()"
+            optionLabel="label"
+            optionValue="value"
+            [showClear]="true"
+            placeholder="Applicability"
             class="w-12rem"
             styleClass="h-2.5rem flex align-items-center"
           ></p-select>

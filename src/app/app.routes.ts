@@ -37,6 +37,7 @@ export const routes: Routes = [
       { path: 'admin/task-headers', canActivate: [roleGuard('MASTERS')], loadComponent: () => import('./features/admin/task-headers.component').then(mod => mod.TaskHeadersComponent) },
       { path: 'admin/manage-assignments', canActivate: [roleGuard('ADMIN_ONLY')], loadComponent: () => import('./features/admin/manage-assignments/manage-assignments').then(mod => mod.ManageAssignmentsComponent) },
       { path: 'admin/holidays', canActivate: [roleGuard('ADMIN_ONLY')], loadComponent: () => import('./features/admin/holidays/holidays').then(mod => mod.HolidaysComponent) },
+      { path: 'admin/bank-profile', canActivate: [roleGuard('MASTERS')], loadComponent: () => import('./features/admin/bank-profile/bank-profile.component').then(mod => mod.BankProfileComponent) },
       { path: 'admin/ai-usage', canActivate: [roleGuard('ADMIN_ONLY')], loadComponent: () => import('./features/admin/ai-usage/ai-usage.component').then(mod => mod.AiUsageComponent) },
       { path: 'admin/documents', loadComponent: () => import('./features/documents/documents.component').then(mod => mod.DocumentsComponent) },
       { path: 'admin/internal-circulars', redirectTo: 'admin/documents', pathMatch: 'full' },
@@ -50,6 +51,7 @@ export const routes: Routes = [
       { path: 'reports', canActivate: [roleGuard('REVIEWERS')], loadComponent: () => import('./features/reports/reports.component').then(mod => mod.ReportsComponent) },
       { path: 'reports/:reportSlug', canActivate: [roleGuard('REVIEWERS')], loadComponent: () => import('./features/reports/report-viewer/report-viewer.component').then(mod => mod.ReportViewerComponent) },
       { path: 'summary', loadComponent: () => import('./features/summary/summary.component').then(mod => mod.SummaryComponent) },
+      { path: 'calendar', loadComponent: () => import('./features/calendar/compliance-calendar.component').then(mod => mod.ComplianceCalendarComponent) },
       { path: 'compliance-summary', redirectTo: 'summary', pathMatch: 'full' },
     ]
   },

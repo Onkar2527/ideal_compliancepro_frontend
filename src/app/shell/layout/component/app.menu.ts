@@ -107,6 +107,12 @@ export class AppMenu implements OnInit {
       routerLink: ['/summary'],
       routerLinkActiveOptions: { paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' }
     });
+    generalItems.push({
+      label: 'Compliance Calendar',
+      icon: 'pi pi-fw pi-calendar',
+      routerLink: ['/calendar'],
+      routerLinkActiveOptions: { paths: 'exact', queryParams: 'exact', matrixParams: 'ignored', fragment: 'ignored' }
+    });
 
     if (['admin', 'co', 'cco'].includes(userRole)) {
       generalItems.push({
@@ -243,6 +249,9 @@ export class AppMenu implements OnInit {
       });
     }
 
+    if (userRole === 'admin' || userRole === 'cco') {
+      masterItems.push({ label: 'Bank Profile', icon: 'pi pi-fw pi-building-columns', routerLink: ['/admin/bank-profile'] });
+    }
     if (userRole === 'admin') {
       masterItems.push({ label: 'Branch and Department Master', icon: 'pi pi-fw pi-map-marker', routerLink: ['/admin/branches'] });
       masterItems.push({ label: 'Users Master', icon: 'pi pi-fw pi-users', routerLink: ['/admin/users'] });

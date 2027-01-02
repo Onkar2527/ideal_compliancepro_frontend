@@ -1,0 +1,120 @@
+<p-toast position="top-right"></p-toast>
+
+<div class="card bp-page-card">
+  <div class="bp-header">
+    <div class="bp-title-group">
+      <div class="bp-header-icon">
+        <i class="pi pi-building-columns"></i>
+      </div>
+      <div>
+        <h5 class="bp-title">Bank Profile &amp; Applicability Rules</h5>
+        <p class="bp-subtitle">
+          Set your institution type (UCB Tier, DCCB, Credit Society) so Compliance Pro automatically marks circulars Applicable or Not Applicable
+        </p>
+      </div>
+    </div>
+    <p-tag
+      [value]="'Active: ' + profile.bank_type + (profile.bank_type === 'UCB' && profile.ucb_tier ? ' · ' + profile.ucb_tier.replace('_', ' ') : '')"
+      severity="info"
+      icon="pi pi-shield"
+    ></p-tag>
+  </div>
+
+  <div class="bp-form-grid">
+    <div class="bp-field">
+      <label>Institution / Bank Name</label>
+      <input pInputText [(ngModel)]="profile.bank_name" class="w-full" placeholder="e.g. Nasikroad Deolali Vyapari Sahakari Bank Ltd." />
+    </div>
+
+    <div class="bp-row-2">
+      <div class="bp-field">
+        <label>Bank / Institution Type *</label>
+        <p-select
+          [options]="bankTypeOptions"
+          [(ngModel)]="profile.bank_type"
+          optionLabel="label"
+          optionValue="value"
+          styleClass="w-full"
+        ></p-select>
+      </div>
+
+      <div class="bp-field" *ngIf="profile.bank_type === 'UCB'">
+        <label>UCB Tier (RBI Revised Framework)</label>
+        <p-select
+          [options]="tierOptions"
+          [(ngModel)]="profile.ucb_tier"
+          optionLabel="label"
+          optionValue="value"
+          styleClass="w-full"
+        ></p-select>
+      </div>
+    </div>
+
+    <div class="bp-row-2">
+      <div class="bp-field">
+        <label>Schedule Status</label>
+        <p-select
+          [options]="scheduleOptions"
+          [(ngModel)]="profile.schedule_status"
+          optionLabel="label"
+          optionValue="value"
+          styleClass="w-full"
+        ></p-select>
+      </div>
+
+      <div class="bp-field">
+        <label>State Scope</label>
+        <p-select
+          [options]="stateScopeOptions"
+          [(ngModel)]="profile.state_scope"
+          optionLabel="label"
+          optionValue="value"
+          styleClass="w-full"
+        ></p-select>
+      </div>
+    </div>
+
+    <div class="bp-toggle-row">
+      <p-toggleswitch [(ngModel)]="profile.has_forex_ad"></p-toggleswitch>
+      <div>
+        <strong>Authorized Dealer / Forex Enabled (AD Category-I / II)</strong>
+        <div class="bp-hint">Enable if your bank handles foreign exchange so FEMA/AD circulars stay Applicable.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bp-actions">
+    <button
+      pButton
+      type="button"
+      label="Save & Auto-Apply to All Circulars"
+      [icon]="saving() || applying() ? 'pi pi-spin pi-spinner' : 'pi pi-check-circle'"
+      [disabled]="saving() || applying()"
+      (click)="saveAndApply(true)"
+    ></button>
+    <button
+      pButton
+      type="button"
+      label="Save Profile Only"
+      icon="pi pi-save"
+      class="p-button-outlined"
+      [disabled]="saving() || applying()"
+      (click)="saveAndApply(false)"
+    ></button>
+  </div>
+
+  <div class="bp-result-strip" *ngIf="lastResult() as r">
+    <div class="bp-result-item">
+      <span>Total Circulars Checked</span>
+      <strong>{{ r.total }}</strong>
+    </div>
+    <div class="bp-result-item is-ok">
+      <span>Applicable (ON)</span>
+      <strong>{{ r.applicable }}</strong>
+    </div>
+    <div class="bp-result-item is-off">
+      <span>Not Applicable (OFF)</span>
+      <strong>{{ r.not_applicable }}</strong>
+    </div>
+  </div>
+</div>

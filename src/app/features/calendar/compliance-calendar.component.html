@@ -1,0 +1,637 @@
+<p-toast position="top-right"></p-toast>
+
+<div class="card cal-page-card">
+  <!-- Header -->
+  <div class="cal-header">
+    <div class="cal-title-group">
+      <div class="cal-header-icon">
+        <i class="pi pi-calendar"></i>
+      </div>
+      <div>
+        <h5 class="cal-title">Ready Compliance Calendar</h5>
+        <p class="cal-subtitle">
+          Auto-scheduled statutory returns &amp; compliance deadlines tailored to your Bank Profile, holiday-shifted automatically
+        </p>
+      </div>
+    </div>
+    <div class="flex align-items-center gap-2 flex-wrap">
+      <span class="cal-pack-badge">
+        <i class="pi pi-building-columns"></i>
+        Pack: {{ profileLabel() }}
+      </span>
+      <button
+        *ngIf="isAdminOrCco()"
+        pButton
+        type="button"
+        label="Add Item"
+        icon="pi pi-plus"
+        class="p-button-sm"
+        (click)="addDialogOpen.set(true)"
+      ></button>
+    </div>
+  </div>
+
+  <!-- Interactive KPI / SLA Strip -->
+  <div class="cal-sla-strip">
+    <button
+      type="button"
+      class="cal-sla-card is-promise"
+      [class.is-active]="viewMode() === 'circulars' && selectedCircularFilter() === 'COMPLETED'"
+      (click)="openApplicableCircularsList('COMPLETED')"
+      pTooltip="Click to view processed circulars"
+      tooltipPosition="top"
+    >
+      <div class="cal-sla-top">
+        <span class="cal-sla-label">Measured Promise</span>
+        <span class="cal-sla-icon is-green"><i class="pi pi-verified"></i></span>
+      </div>
+      <span class="cal-sla-value">{{ sla().on_time_percent }}%</span>
+      <div class="cal-sla-foot">
+        <span class="cal-sla-sub">{{ sla().summarized_within_1_day }} of {{ sla().applicable_circulars }} within {{ sla().target_label }}</span>
+        <i class="pi pi-arrow-right cal-sla-arrow"></i>
+      </div>
+    </button>
+
+    <button
+      type="button"
+      class="cal-sla-card is-circulars"
+      [class.is-active]="viewMode() === 'circulars' && selectedCircularFilter() === 'ALL'"
+      (click)="openApplicableCircularsList('ALL')"
+      pTooltip="Click to view applicable circulars for this month"
+      tooltipPosition="top"
+    >
+      <div class="cal-sla-top">
+        <span class="cal-sla-label">Applicable Circulars</span>
+        <span class="cal-sla-icon is-indigo"><i class="pi pi-file-check"></i></span>
+      </div>
+      <span class="cal-sla-value">{{ sla().applicable_circulars }}</span>
+      <div class="cal-sla-foot">
+        <span class="cal-sla-sub">This month ({{ monthTitle() }})</span>
+        <i class="pi pi-arrow-right cal-sla-arrow"></i>
+      </div>
+    </button>
+
+    <button
+      type="button"
+      class="cal-sla-card is-deadlines"
+      [class.is-active]="viewMode() === 'list'"
+      (click)="openAllDeadlinesList()"
+      pTooltip="Click to show filtered list of all scheduled deadlines"
+      tooltipPosition="top"
+    >
+      <div class="cal-sla-top">
+        <span class="cal-sla-label">Scheduled Deadlines</span>
+        <span class="cal-sla-icon is-blue"><i class="pi pi-calendar-clock"></i></span>
+      </div>
+      <span class="cal-sla-value">
+        {{ events().length }}
+        <span class="cal-sla-badge" *ngIf="hasActiveEventFilters() && filteredEvents().length !== events().length">
+          {{ filteredEvents().length }} shown
+        </span>
+      </span>
+      <div class="cal-sla-foot">
+        <span class="cal-sla-sub">Click to view all deadlines</span>
+        <i class="pi pi-arrow-right cal-sla-arrow"></i>
+      </div>
+    </button>
+
+    <button
+      type="button"
+      class="cal-sla-card is-ai"
+      (click)="openApplicableCircularsList('WITH_OBLIGATIONS')"
+      pTooltip="Click to view circulars with extracted obligations"
+      tooltipPosition="top"
+    >
+      <div class="cal-sla-top">
+        <span class="cal-sla-label">Avg AI Turnaround</span>
+        <span class="cal-sla-icon is-amber"><i class="pi pi-bolt"></i></span>
+      </div>
+      <span class="cal-sla-value">{{ sla().avg_hours > 0 ? sla().avg_hours + 'h' : '—' }}</span>
+      <div class="cal-sla-foot">
+        <span class="cal-sla-sub">From circular entry to obligations</span>
+        <i class="pi pi-arrow-right cal-sla-arrow"></i>
+      </div>
+    </button>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="cal-toolbar" #contentSection>
+    <div class="cal-nav-group">
+      <button pButton type="button" icon="pi pi-chevron-left" class="p-button-sm p-button-outlined cal-icon-btn" (click)="prevMonth()"></button>
+      <span class="cal-month-label">{{ monthTitle() }}</span>
+      <button pButton type="button" icon="pi pi-chevron-right" class="p-button-sm p-button-outlined cal-icon-btn" (click)="nextMonth()"></button>
+      <button pButton type="button" label="Today" class="p-button-sm p-button-text" (click)="goToday()"></button>
+    </div>
+
+    <div class="cal-controls-group">
+      <span class="cal-search-wrap">
+        <i class="pi pi-search"></i>
+        <input
+          pInputText
+          type="text"
+          class="cal-search-input"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+          [placeholder]="viewMode() === 'circulars' ? 'Search circulars...' : 'Search deadlines...'"
+        />
+      </span>
+
+      <p-select
+        *ngIf="viewMode() !== 'circulars'"
+        [options]="frequencyOptions"
+        [ngModel]="selectedFrequency()"
+        (ngModelChange)="selectedFrequency.set($event)"
+        optionLabel="label"
+        optionValue="value"
+        [showClear]="true"
+        placeholder="Frequency"
+        styleClass="cal-freq-select"
+      ></p-select>
+
+      <p-select
+        *ngIf="viewMode() !== 'circulars' && authorityOptions().length > 0"
+        [options]="authorityOptions()"
+        [ngModel]="selectedAuthority()"
+        (ngModelChange)="selectedAuthority.set($event)"
+        optionLabel="label"
+        optionValue="value"
+        [showClear]="true"
+        placeholder="Authority"
+        styleClass="cal-auth-select"
+      ></p-select>
+
+      <div class="cal-view-switch">
+        <button
+          type="button"
+          class="cal-switch-btn"
+          [class.is-active]="viewMode() === 'month'"
+          (click)="viewMode.set('month')"
+        >
+          <i class="pi pi-calendar"></i>
+          <span>Month</span>
+        </button>
+        <button
+          type="button"
+          class="cal-switch-btn"
+          [class.is-active]="viewMode() === 'list'"
+          (click)="viewMode.set('list')"
+        >
+          <i class="pi pi-list"></i>
+          <span>List</span>
+          <span class="cal-switch-count">{{ events().length }}</span>
+        </button>
+        <button
+          type="button"
+          class="cal-switch-btn"
+          [class.is-active]="viewMode() === 'circulars'"
+          (click)="viewMode.set('circulars')"
+        >
+          <i class="pi pi-file"></i>
+          <span>Circulars</span>
+          <span class="cal-switch-count">{{ sla().applicable_circulars }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Bar -->
+  <div class="cal-loading-bar" *ngIf="loading()">
+    <div class="cal-loading-bar-inner"></div>
+  </div>
+
+  <!-- Month Grid View -->
+  <div class="cal-grid-wrap" *ngIf="viewMode() === 'month'">
+    <div class="cal-weekdays">
+      <div *ngFor="let wd of weekDays" class="cal-weekday">{{ wd }}</div>
+    </div>
+    <div class="cal-grid">
+      <div
+        *ngFor="let cell of calendarCells()"
+        class="cal-cell"
+        [class.is-empty]="!cell.day"
+        [class.is-today]="cell.isToday"
+        [class.is-off]="cell.isWeekendOff || !!cell.holidayName"
+      >
+        <div class="cal-cell-top" *ngIf="cell.day">
+          <span class="cal-day-num" [class.is-today-num]="cell.isToday">{{ cell.day }}</span>
+          <span class="cal-holiday-pill" *ngIf="cell.holidayName" [pTooltip]="cell.holidayName" tooltipPosition="top">
+            Holiday
+          </span>
+        </div>
+        <div class="cal-cell-events" *ngIf="cell.day">
+          <button
+            type="button"
+            *ngFor="let ev of cell.events"
+            class="cal-event-chip"
+            [ngClass]="'is-' + ev.status.toLowerCase()"
+            (click)="openEventDetails(ev)"
+            [pTooltip]="ev.title + ' (' + ev.authority + ') — click for details'"
+            tooltipPosition="top"
+          >
+            <div class="cal-event-chip-top">
+              <span class="cal-event-auth">{{ ev.authority }}</span>
+              <i class="pi pi-sync cal-event-shift-ico" *ngIf="ev.holiday_shifted" title="Holiday adjusted"></i>
+            </div>
+            <span class="cal-event-title">{{ ev.title }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Compact Legend -->
+    <div class="cal-legend">
+      <span class="cal-legend-item"><i class="cal-dot is-upcoming"></i> Upcoming</span>
+      <span class="cal-legend-item"><i class="cal-dot is-due-soon"></i> Due Soon (≤ 3 days)</span>
+      <span class="cal-legend-item"><i class="cal-dot is-past"></i> Passed</span>
+      <span class="cal-legend-item"><i class="cal-dot is-holiday"></i> Holiday / Weekend Off</span>
+      <span class="cal-legend-item"><i class="pi pi-sync cal-legend-ico"></i> Holiday Adjusted</span>
+    </div>
+  </div>
+
+  <!-- Scheduled Deadlines Filtered List View -->
+  <div class="cal-list-wrap" *ngIf="viewMode() === 'list'">
+    <!-- Filter Pills -->
+    <div class="cal-filter-bar">
+      <div class="cal-filter-pills">
+        <button
+          type="button"
+          class="cal-pill"
+          [class.is-active]="selectedStatus() === 'ALL'"
+          (click)="selectedStatus.set('ALL')"
+        >
+          All <span>{{ statusCounts().ALL }}</span>
+        </button>
+        <button
+          type="button"
+          class="cal-pill is-warn"
+          [class.is-active]="selectedStatus() === 'DUE_SOON'"
+          (click)="selectedStatus.set('DUE_SOON')"
+        >
+          Due Soon <span>{{ statusCounts().DUE_SOON }}</span>
+        </button>
+        <button
+          type="button"
+          class="cal-pill is-info"
+          [class.is-active]="selectedStatus() === 'UPCOMING'"
+          (click)="selectedStatus.set('UPCOMING')"
+        >
+          Upcoming <span>{{ statusCounts().UPCOMING }}</span>
+        </button>
+        <button
+          type="button"
+          class="cal-pill is-danger"
+          [class.is-active]="selectedStatus() === 'PAST'"
+          (click)="selectedStatus.set('PAST')"
+        >
+          Passed <span>{{ statusCounts().PAST }}</span>
+        </button>
+        <button
+          type="button"
+          class="cal-pill is-purple"
+          [class.is-active]="selectedStatus() === 'SHIFTED'"
+          (click)="selectedStatus.set('SHIFTED')"
+        >
+          Holiday Shifted <span>{{ statusCounts().SHIFTED }}</span>
+        </button>
+      </div>
+
+      <button
+        *ngIf="hasActiveEventFilters()"
+        pButton
+        type="button"
+        label="Clear Filters"
+        icon="pi pi-filter-slash"
+        class="p-button-sm p-button-text p-button-secondary"
+        (click)="clearEventFilters()"
+      ></button>
+    </div>
+
+    <div class="cal-empty" *ngIf="filteredEvents().length === 0">
+      <i class="pi pi-calendar-times cal-empty-icon"></i>
+      <div class="cal-empty-title">No matching compliance deadlines for {{ monthTitle() }}</div>
+      <p class="cal-empty-sub" *ngIf="hasActiveEventFilters()">Try clearing your filters or searching with a different keyword.</p>
+      <button
+        *ngIf="hasActiveEventFilters()"
+        pButton
+        type="button"
+        label="Show All Deadlines"
+        class="p-button-sm p-button-outlined mt-2"
+        (click)="clearEventFilters()"
+      ></button>
+    </div>
+
+    <div class="cal-table-scroll" *ngIf="filteredEvents().length > 0">
+      <table class="cal-table">
+        <thead>
+          <tr>
+            <th style="width: 140px;">Due Date</th>
+            <th>Compliance Item</th>
+            <th style="width: 140px;">Authority</th>
+            <th style="width: 155px;">Department</th>
+            <th style="width: 115px;">Frequency</th>
+            <th style="width: 105px;">Countdown</th>
+            <th style="width: 110px;">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let ev of filteredEvents()" class="cal-list-row" (click)="openEventDetails(ev)">
+            <td>
+              <div class="cal-date-main">{{ ev.due_date }}</div>
+              <div class="cal-date-meta">
+                <span>{{ formatDayOfWeek(ev.due_date) }}</span>
+                <span class="cal-shift-note" *ngIf="ev.holiday_shifted">
+                  <i class="pi pi-sync"></i> Shifted
+                </span>
+              </div>
+            </td>
+            <td>
+              <div class="cal-item-title-row">
+                <span class="cal-item-title">{{ ev.title }}</span>
+                <span class="cal-source-chip" [class.is-task]="ev.source === 'TASK_SET'">
+                  {{ ev.source === 'TASK_SET' ? 'Task Set' : 'Statutory' }}
+                </span>
+              </div>
+              <div class="cal-item-notes" *ngIf="ev.notes">{{ ev.notes }}</div>
+            </td>
+            <td>
+              <span class="cal-auth-pill">{{ ev.authority }}</span>
+            </td>
+            <td class="cal-muted-cell">{{ ev.department }}</td>
+            <td><p-tag [value]="formatFrequency(ev.frequency)" severity="secondary"></p-tag></td>
+            <td>
+              <span class="cal-countdown" [ngClass]="'is-' + ev.status.toLowerCase()">
+                {{ formatDaysLeft(ev.days_left) }}
+              </span>
+            </td>
+            <td>
+              <p-tag
+                [value]="ev.status === 'PAST' ? 'Passed' : ev.status === 'DUE_SOON' ? 'Due Soon' : 'Upcoming'"
+                [severity]="getStatusSeverity(ev.status)"
+              ></p-tag>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Applicable Circulars Filtered List View -->
+  <div class="cal-list-wrap" *ngIf="viewMode() === 'circulars'">
+    <div class="cal-filter-bar">
+      <div class="cal-filter-pills">
+        <button
+          type="button"
+          class="cal-pill"
+          [class.is-active]="selectedCircularFilter() === 'ALL'"
+          (click)="selectedCircularFilter.set('ALL')"
+        >
+          All Circulars <span>{{ circularCounts().ALL }}</span>
+        </button>
+        <button
+          type="button"
+          class="cal-pill is-success"
+          [class.is-active]="selectedCircularFilter() === 'COMPLETED'"
+          (click)="selectedCircularFilter.set('COMPLETED')"
+        >
+          Processed <span>{{ circularCounts().COMPLETED }}</span>
+        </button>
+        <button
+          type="button"
+          class="cal-pill is-info"
+          [class.is-active]="selectedCircularFilter() === 'WITH_OBLIGATIONS'"
+          (click)="selectedCircularFilter.set('WITH_OBLIGATIONS')"
+        >
+          With Obligations <span>{{ circularCounts().WITH_OBLIGATIONS }}</span>
+        </button>
+        <button
+          type="button"
+          class="cal-pill is-warn"
+          [class.is-active]="selectedCircularFilter() === 'PENDING'"
+          (click)="selectedCircularFilter.set('PENDING')"
+        >
+          Pending <span>{{ circularCounts().PENDING }}</span>
+        </button>
+      </div>
+
+      <div class="flex align-items-center gap-2">
+        <button
+          *ngIf="selectedCircularFilter() !== 'ALL' || searchQuery().trim()"
+          pButton
+          type="button"
+          label="Clear Filters"
+          icon="pi pi-filter-slash"
+          class="p-button-sm p-button-text p-button-secondary"
+          (click)="clearCircularFilters()"
+        ></button>
+        <button
+          pButton
+          type="button"
+          label="Open Circular Master"
+          icon="pi pi-external-link"
+          class="p-button-sm p-button-outlined"
+          (click)="goToCirculars()"
+        ></button>
+      </div>
+    </div>
+
+    <div class="cal-empty" *ngIf="filteredCirculars().length === 0">
+      <i class="pi pi-file cal-empty-icon"></i>
+      <div class="cal-empty-title">No applicable circulars found for {{ monthTitle() }}</div>
+      <p class="cal-empty-sub" *ngIf="searchQuery().trim() || selectedCircularFilter() !== 'ALL'">
+        Try resetting filters to see all circulars for this month.
+      </p>
+      <button
+        *ngIf="searchQuery().trim() || selectedCircularFilter() !== 'ALL'"
+        pButton
+        type="button"
+        label="Show All Circulars"
+        class="p-button-sm p-button-outlined mt-2"
+        (click)="clearCircularFilters()"
+      ></button>
+    </div>
+
+    <div class="cal-table-scroll" *ngIf="filteredCirculars().length > 0">
+      <table class="cal-table">
+        <thead>
+          <tr>
+            <th style="width: 120px;">Published</th>
+            <th>Circular</th>
+            <th style="width: 130px;">Authority</th>
+            <th style="width: 105px;">Priority</th>
+            <th style="width: 115px;">Obligations</th>
+            <th style="width: 120px;">AI Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of filteredCirculars()" class="cal-list-row" (click)="goToCirculars()">
+            <td>
+              <div class="cal-date-main">{{ c.published_date || '—' }}</div>
+            </td>
+            <td>
+              <div class="cal-item-title">{{ c.title }}</div>
+              <div class="cal-item-notes" *ngIf="c.reference_no || c.category">
+                <span *ngIf="c.reference_no">Ref: {{ c.reference_no }}</span>
+                <span *ngIf="c.reference_no && c.category"> · </span>
+                <span *ngIf="c.category">{{ c.category }}</span>
+              </div>
+            </td>
+            <td>
+              <span class="cal-auth-pill">{{ c.authority_name || 'RBI' }}</span>
+            </td>
+            <td>
+              <p-tag [value]="c.priority || 'Medium'" [severity]="getPrioritySeverity(c.priority)"></p-tag>
+            </td>
+            <td>
+              <span class="cal-obl-badge" [class.is-nonzero]="c.obligation_count > 0">
+                {{ c.obligation_count }}
+              </span>
+            </td>
+            <td>
+              <p-tag
+                [value]="c.ai_processing_status || 'PENDING'"
+                [severity]="getAiStatusSeverity(c.ai_processing_status)"
+              ></p-tag>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Task / Compliance Event Details Popup Modal -->
+<p-dialog
+  [visible]="detailsOpen()"
+  (visibleChange)="detailsOpen.set($event)"
+  [modal]="true"
+  [dismissableMask]="true"
+  [style]="{ width: '34rem', maxWidth: '94vw' }"
+  header="Compliance Deadline Details"
+>
+  <ng-container *ngIf="selectedEvent() as ev">
+    <div class="cal-drawer-body">
+      <div class="flex align-items-center justify-content-between gap-2 flex-wrap">
+        <p-tag [value]="ev.source === 'TASK_SET' ? 'Task Set' : 'Statutory Return'" [severity]="ev.source === 'TASK_SET' ? 'warn' : 'info'"></p-tag>
+        <p-tag
+          [value]="ev.status === 'PAST' ? 'Passed' : ev.status === 'DUE_SOON' ? 'Due Soon' : 'Upcoming'"
+          [severity]="getStatusSeverity(ev.status)"
+        ></p-tag>
+      </div>
+
+      <h5 class="cal-drawer-title">{{ ev.title }}</h5>
+
+      <div class="cal-detail-grid">
+        <div class="cal-detail-item">
+          <span>Due Date</span>
+          <strong>{{ ev.due_date }}</strong>
+        </div>
+        <div class="cal-detail-item">
+          <span>Days Remaining</span>
+          <strong>{{ ev.days_left < 0 ? (ev.days_left * -1) + ' day(s) ago' : ev.days_left === 0 ? 'Due Today' : ev.days_left + ' day(s) left' }}</strong>
+        </div>
+        <div class="cal-detail-item">
+          <span>Authority</span>
+          <strong>{{ ev.authority }}</strong>
+        </div>
+        <div class="cal-detail-item">
+          <span>Department</span>
+          <strong>{{ ev.department }}</strong>
+        </div>
+        <div class="cal-detail-item">
+          <span>Frequency</span>
+          <strong>{{ formatFrequency(ev.frequency) }}</strong>
+        </div>
+        <div class="cal-detail-item">
+          <span>Holiday Adjusted</span>
+          <strong>{{ ev.holiday_shifted ? 'Yes (shifted)' : 'No' }}</strong>
+        </div>
+      </div>
+
+      <div class="cal-detail-notes" *ngIf="ev.notes">
+        {{ ev.notes }}
+      </div>
+
+      <div class="flex flex-wrap gap-2 mt-2">
+        <button
+          *ngIf="ev.source === 'TASK_SET'"
+          pButton
+          type="button"
+          label="Open Task Sets"
+          icon="pi pi-server"
+          class="p-button-sm"
+          (click)="goToTaskSets()"
+        ></button>
+        <button
+          pButton
+          type="button"
+          label="Open Obligation Library"
+          icon="pi pi-bookmark"
+          class="p-button-sm p-button-outlined"
+          (click)="goToObligations()"
+        ></button>
+        <button
+          pButton
+          type="button"
+          label="Circular Master"
+          icon="pi pi-file-pdf"
+          class="p-button-sm p-button-outlined"
+          (click)="goToCirculars()"
+        ></button>
+      </div>
+    </div>
+  </ng-container>
+</p-dialog>
+
+<!-- Add Custom Calendar Template Dialog -->
+<p-dialog
+  [visible]="addDialogOpen()"
+  (visibleChange)="addDialogOpen.set($event)"
+  [modal]="true"
+  [style]="{ width: '36rem', maxWidth: '95vw' }"
+  header="Add Compliance Calendar Item"
+>
+  <div class="cal-form-grid">
+    <div class="cal-field">
+      <label>Title *</label>
+      <input pInputText [(ngModel)]="newItem.title" class="w-full" placeholder="e.g. Monthly Board Liquidity Return" />
+    </div>
+    <div class="cal-row-2">
+      <div class="cal-field">
+        <label>Authority</label>
+        <input pInputText [(ngModel)]="newItem.authority" class="w-full" placeholder="RBI / NABARD / RCS" />
+      </div>
+      <div class="cal-field">
+        <label>Department</label>
+        <input pInputText [(ngModel)]="newItem.department" class="w-full" placeholder="Compliance & Legal" />
+      </div>
+    </div>
+    <div class="cal-row-2">
+      <div class="cal-field">
+        <label>Applicable Bank Pack</label>
+        <p-select [options]="bankTypeOptions" [(ngModel)]="newItem.bank_types" optionLabel="label" optionValue="value" styleClass="w-full" appendTo="body"></p-select>
+      </div>
+      <div class="cal-field">
+        <label>Frequency</label>
+        <p-select [options]="frequencyOptions" [(ngModel)]="newItem.frequency" optionLabel="label" optionValue="value" styleClass="w-full" appendTo="body"></p-select>
+      </div>
+    </div>
+    <div class="cal-row-2">
+      <div class="cal-field">
+        <label>Due Day of Month</label>
+        <input pInputText type="number" min="1" max="31" [(ngModel)]="newItem.due_day" class="w-full" />
+      </div>
+      <div class="cal-field">
+        <label>If Falls on Holiday</label>
+        <p-select [options]="shiftOptions" [(ngModel)]="newItem.holiday_shift" optionLabel="label" optionValue="value" styleClass="w-full" appendTo="body"></p-select>
+      </div>
+    </div>
+    <div class="cal-field">
+      <label>Notes</label>
+      <textarea pTextarea rows="2" [(ngModel)]="newItem.notes" class="w-full" placeholder="Filing portal, remarks..."></textarea>
+    </div>
+  </div>
+  <ng-template pTemplate="footer">
+    <button pButton type="button" label="Cancel" class="p-button-text" (click)="addDialogOpen.set(false)"></button>
+    <button pButton type="button" label="Save" icon="pi pi-check" (click)="saveNewItem()"></button>
+  </ng-template>
+</p-dialog>

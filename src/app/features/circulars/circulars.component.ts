@@ -139,6 +139,13 @@ export class CircularsComponent implements OnInit, OnDestroy {
   selectedAuthorityFilter = signal<number | null>(null);
   categories = signal<any[]>([]);
   selectedCategoryFilter = signal<string | null>(null);
+  selectedApplicabilityFilter = signal<string | null>(null);
+  applicabilityFilterOptions = [
+    { label: 'Applicable Only', value: 'true' },
+    { label: 'Not Applicable Only', value: 'false' },
+  ];
+  bankProfileLabel = signal<string>('');
+  applyingBankRules = signal<boolean>(false);
   categoryField = signal<string>('');
 
   priorityOptions = [
@@ -645,6 +652,7 @@ export class CircularsComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    this.loadBankProfileLabel();
     this.route.queryParams.subscribe(params => {
       const highlightId = params['highlight_id'];
       this.highlightedCircularId.set(highlightId ? Number(highlightId) : null);
@@ -789,6 +797,11 @@ export class CircularsComponent implements OnInit, OnDestroy {
       params.category = cat;
     }
 
+    const appFilter = this.selectedApplicabilityFilter();
+    if (appFilter === 'true' || appFilter === 'false') {
+      params.is_applicable = appFilter;
+    }
+
     const dates = this.selectedDateRange();
     if (dates && dates.length > 0) {
       const startDate = dates[0];
@@ -927,6 +940,48 @@ export class CircularsComponent implements OnInit, OnDestroy {
   handleCategoryFilterChange() {
     this.page = 1;
     this.loadData();
+  }
+
+  handleApplicabilityFilterChange() {
+    this.page = 1;
+    this.loadData();
+  }
+
+  loadBankProfileLabel() {
+    this.http.get<any>(`${this.api.baseUrl}/bank-profile`).subscribe({
+      next: (p) => {
+        if (p?.bank_type) {
+          const tier = p.bank_type === 'UCB' && p.ucb_tier ? ` · ${String(p.ucb_tier).replace('_', ' ')}` : '';
+          const sched = p.schedule_status ? ` · ${p.schedule_status === 'SCHEDULED' ? 'Scheduled' : 'Non-Scheduled'}` : '';
+          this.bankProfileLabel.set(`${p.bank_type}${tier}${sched}`);
+        }
+      },
+      error: () => {}
+    });
+  }
+
+  autoApplyBankRules() {
+    if (this.applyingBankRules()) return;
+    this.applyingBankRules.set(true);
+    this.http.post<any>(`${this.api.baseUrl}/bank-profile/apply-applicability`, { force: true }).subscribe({
+      next: (res) => {
+        this.applyingBankRules.set(false);
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Bank Rules Applied',
+          detail: `${res?.applicable || 0} Applicable · ${res?.not_applicable || 0} Not Applicable`
+        });
+        this.loadData(true);
+      },
+      error: (err) => {
+        this.applyingBankRules.set(false);
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Failed',
+          detail: err?.error?.message || 'Could not apply bank applicability rules.'
+        });
+      }
+    });
   }
 
   clearAllFilters() {
